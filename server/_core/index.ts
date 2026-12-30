@@ -87,27 +87,15 @@ async function startServer() {
       return res.status(500).json({ error: "Could not verify Google sign-in right now." });
     }
   });
-  app.post("/api/mock/auth/register", (req, res) => {
-    const { name, email, password } = req.body ?? {};
-    if (!name || !email || typeof password !== "string" || password.length < 6) {
-      return res.status(400).json({ error: "Name, email, and a 6+ character password are required." });
-    }
-    try {
-      return res.status(201).json(registerUser(name, email, password));
-    } catch (error) {
-      return res.status(409).json({ error: error instanceof Error ? error.message : "Unable to create account." });
-    }
+  app.post("/api/mock/auth/register", (_req, res) => {
+    return res.status(403).json({
+      error: "Only verified Google accounts can create an account. Please use Continue with Google.",
+    });
   });
-  app.post("/api/mock/auth/login", (req, res) => {
-    const { email, password } = req.body ?? {};
-    if (!email || typeof password !== "string" || !password.length) {
-      return res.status(400).json({ error: "Email and password are required." });
-    }
-    try {
-      return res.json(loginUser(email, password));
-    } catch (error) {
-      return res.status(401).json({ error: error instanceof Error ? error.message : "Unable to sign in." });
-    }
+  app.post("/api/mock/auth/login", (_req, res) => {
+    return res.status(403).json({
+      error: "Please sign in with your verified Google account using Continue with Google.",
+    });
   });
   app.get("/api/mock/auth/me", (req, res) => {
     const token = bearer(req);

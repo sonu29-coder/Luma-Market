@@ -1470,10 +1470,10 @@ function AuthAndAccountView({
             </div>
           </div>
 
-          {/* Clean Real E-Commerce Sign-In Form */}
+          {/* Google-Only Verified Account Sign-In */}
           <div
             style={{
-              padding: "44px 40px",
+              padding: "48px 40px",
               display: "flex",
               flexDirection: "column",
               justifyContent: "center",
@@ -1481,29 +1481,35 @@ function AuthAndAccountView({
             }}
           >
             <div style={{ maxWidth: 380, width: "100%", margin: "0 auto" }}>
-              <p className="eyebrow vermilion" style={{ marginBottom: 8 }}>
-                {isRegister ? "New to Luma" : "Welcome back"}
+              <p className="eyebrow vermilion" style={{ marginBottom: 10 }}>
+                Verified access
               </p>
               <h2
                 style={{
-                  font: "500 32px/1.08 Fraunces, Georgia, serif",
+                  font: "500 34px/1.08 Fraunces, Georgia, serif",
                   letterSpacing: "-0.03em",
-                  margin: "0 0 8px",
+                  margin: "0 0 12px",
                 }}
               >
-                {isRegister ? "Create your account" : "Sign in to shop"}
+                Sign in with <em>Google.</em>
               </h2>
-              <p style={{ fontSize: 13, color: "var(--muted)", margin: "0 0 24px" }}>
-                {isRegister
-                  ? "Track orders, save favourites, and check out faster."
-                  : "Access your saved wishlist, orders, and fast checkout."}
+              <p style={{ fontSize: 13.5, color: "var(--muted)", lineHeight: 1.65, margin: "0 0 28px" }}>
+                Only verified Google accounts can sign in or create an account on Luma Market.
+                Your email and profile are securely verified by Google.
               </p>
+
+              {authError && (
+                <div className="auth-error" style={{ marginBottom: 16 }}>
+                  <AlertCircle size={16} />
+                  <span>{authError}</span>
+                </div>
+              )}
 
               <GoogleSignInButton
                 onCredential={async credential => {
                   setAuthError("");
                   await onGoogleAuth(credential);
-                  toast.success("Signed in with Google!");
+                  toast.success("Signed in with your verified Google account!");
                 }}
                 onError={msg => {
                   setAuthError(msg);
@@ -1511,164 +1517,31 @@ function AuthAndAccountView({
                 }}
               />
 
-              <div className="auth-toggle">
-                <button
-                  type="button"
-                  className={!isRegister ? "active" : ""}
-                  onClick={() => {
-                    setIsRegister(false);
-                    setAuthError("");
-                  }}
-                >
-                  {!isRegister && (
-                    <motion.span
-                      layoutId="auth-tab-bg"
-                      className="auth-toggle-bg"
-                      transition={{ type: "spring", stiffness: 380, damping: 32 }}
-                    />
-                  )}
-                  Sign in
-                </button>
-                <button
-                  type="button"
-                  className={isRegister ? "active" : ""}
-                  onClick={() => {
-                    setIsRegister(true);
-                    setAuthError("");
-                  }}
-                >
-                  {isRegister && (
-                    <motion.span
-                      layoutId="auth-tab-bg"
-                      className="auth-toggle-bg"
-                      transition={{ type: "spring", stiffness: 380, damping: 32 }}
-                    />
-                  )}
-                  Create account
-                </button>
-              </div>
-
-              <form
-                className="simple-form"
-                onSubmit={async e => {
-                  e.preventDefault();
-                  setAuthError("");
-                  setBusy(true);
-                  try {
-                    await onAuth(isRegister ? "register" : "login", {
-                      name,
-                      email,
-                      password,
-                    });
-                    toast.success(
-                      isRegister ? "Welcome to Luma Market!" : "Welcome back!"
-                    );
-                  } catch (err) {
-                    const message =
-                      err instanceof Error ? err.message : "Unable to continue.";
-                    setAuthError(message);
-                    toast.error(message);
-                  } finally {
-                    setBusy(false);
-                  }
+              <div
+                style={{
+                  marginTop: 28,
+                  paddingTop: 20,
+                  borderTop: "1px solid var(--line)",
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: 10,
+                  fontSize: 12,
+                  color: "var(--muted)",
                 }}
               >
-                {authError && (
-                  <div className="auth-error">
-                    <AlertCircle size={16} />
-                    <span>{authError}</span>
-                  </div>
-                )}
-
-                {isRegister && (
-                  <label>
-                    Full name
-                    <input
-                      required
-                      placeholder="Your full name"
-                      value={name}
-                      onChange={e => setName(e.target.value)}
-                    />
-                  </label>
-                )}
-                <label>
-                  Email address
-                  <input
-                    required
-                    type="email"
-                    autoComplete="email"
-                    placeholder="name@example.com"
-                    value={email}
-                    onChange={e => setEmail(e.target.value)}
-                  />
-                </label>
-                <label>
-                  Password
-                  <div className="password-field">
-                    <input
-                      required
-                      minLength={6}
-                      autoComplete={isRegister ? "new-password" : "current-password"}
-                      type={showPass ? "text" : "password"}
-                      placeholder="6+ characters"
-                      value={password}
-                      onChange={e => setPassword(e.target.value)}
-                    />
-                    <button
-                      type="button"
-                      className="password-toggle"
-                      aria-label={showPass ? "Hide password" : "Show password"}
-                      onClick={() => setShowPass(v => !v)}
-                    >
-                      {showPass ? <EyeOff size={16} /> : <Eye size={16} />}
-                    </button>
-                  </div>
-                </label>
-                <button className="primary-btn full" disabled={busy}>
-                  {busy
-                    ? "Please wait..."
-                    : isRegister
-                      ? "Create account"
-                      : "Sign in"}
-                  <ArrowRight size={16} />
-                </button>
-              </form>
-
-              {!isRegister && (
-                <button
-                  type="button"
-                  style={{
-                    marginTop: 16,
-                    width: "100%",
-                    border: 0,
-                    background: "transparent",
-                    color: "var(--muted)",
-                    fontSize: 12,
-                    textDecoration: "underline",
-                    padding: 6,
-                  }}
-                  disabled={busy}
-                  onClick={async () => {
-                    setAuthError("");
-                    setBusy(true);
-                    try {
-                      await onAuth("login", {
-                        email: "anika@lumamarket.in",
-                        password: "luma123",
-                      });
-                      toast.success("Signed in with demo account.");
-                    } catch (err) {
-                      setAuthError(
-                        err instanceof Error ? err.message : "Demo login failed."
-                      );
-                    } finally {
-                      setBusy(false);
-                    }
-                  }}
-                >
-                  Continue with demo account (anika@lumamarket.in)
-                </button>
-              )}
+                <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                  <ShieldCheck size={15} color="var(--accent)" />
+                  Verified Google email required — no anonymous sign-ups
+                </span>
+                <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                  <Check size={15} color="var(--accent)" />
+                  Instant access to your wishlist, bag, and order history
+                </span>
+                <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                  <Check size={15} color="var(--accent)" />
+                  Free delivery across India over {formatINR(FREE_SHIPPING_THRESHOLD)}
+                </span>
+              </div>
             </div>
           </div>
         </div>

@@ -126,31 +126,15 @@ export function GoogleSignInButton({
   }
 
   return (
-    <div style={{ marginBottom: 16 }}>
+    <div style={{ marginBottom: 12 }}>
       <div
         ref={containerRef}
         style={{
           display: "flex",
           justifyContent: "center",
-          minHeight: 42,
+          minHeight: 44,
         }}
       />
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          gap: 10,
-          margin: "16px 0 4px",
-          color: "var(--muted)",
-          fontSize: 11,
-          fontFamily: "'DM Mono', monospace",
-          textTransform: "uppercase",
-        }}
-      >
-        <span style={{ flex: 1, height: 1, background: "var(--line)" }} />
-        or with email
-        <span style={{ flex: 1, height: 1, background: "var(--line)" }} />
-      </div>
     </div>
   );
 }
