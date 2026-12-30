@@ -15,7 +15,6 @@ import {
   Plus,
   Search,
   ShoppingBag,
-  Sparkles,
   Star,
   UserRound,
   X,
@@ -106,14 +105,6 @@ export function Header({
 
   return (
     <>
-      <div className="announcement">
-        <Sparkles size={13} />
-        <span>Free shipping across India on orders over</span>
-        <strong>{formatINR(FREE_SHIPPING_THRESHOLD)}</strong>
-        <span>·</span>
-        <span>10% off above {formatINR(DISCOUNT_THRESHOLD)}</span>
-        <ArrowRight size={13} />
-      </div>
       <div className={scrolled ? "header-wrap scrolled" : "header-wrap"}>
         <header className="header container">
           <button

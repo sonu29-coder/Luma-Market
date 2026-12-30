@@ -73,30 +73,6 @@ a {
   pointer-events: none;
 }
 
-/* Announcement Bar */
-.announcement {
-  height: 36px;
-  background: var(--ink);
-  color: #f7f5f0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  font: 11px 'DM Mono', monospace;
-  letter-spacing: 0.04em;
-  position: relative;
-  z-index: 30;
-}
-
-.announcement span {
-  opacity: 0.4;
-}
-
-.announcement strong {
-  color: #ff9c8a;
-  font-weight: 500;
-}
-
 /* Sticky Glass Header */
 .header-wrap {
   position: sticky;
