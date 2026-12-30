@@ -60,6 +60,7 @@ import {
   mockGoogleAuth,
   mockLogout,
   syncWishlist,
+  trackProductEvent,
   updateProfile,
   type AuthUser,
   type InitiatedPayment,
@@ -633,6 +634,13 @@ function ProductView({
     setSelectedColor(v.colors[0].name);
     setQty(1);
     window.scrollTo({ top: 0, behavior: "smooth" });
+    trackProductEvent({
+      productId: p.id,
+      productName: p.name,
+      category: p.category,
+      image: p.image,
+      event: "view",
+    });
   }, [id, p]);
 
   const related = products.filter(x => x.id !== p.id).slice(0, 4);
@@ -2620,6 +2628,13 @@ export default function Home() {
             },
           ];
     });
+    trackProductEvent({
+      productId: p.id,
+      productName: p.name,
+      category: p.category,
+      image: p.image,
+      event: "cart",
+    });
     toast.success(`${p.name} (${chosenSize}, ${chosenColor}) added to your bag`, {
       action: { label: "View bag", onClick: () => setCartOpen(true) },
     });
@@ -2632,9 +2647,20 @@ export default function Home() {
 
   const toggleWish = (id: number) => {
     setWished(prev => {
-      const next = prev.includes(id)
-        ? prev.filter(x => x !== id)
-        : [...prev, id];
+      const adding = !prev.includes(id);
+      if (adding) {
+        const prod = products.find(p => p.id === id);
+        if (prod) {
+          trackProductEvent({
+            productId: prod.id,
+            productName: prod.name,
+            category: prod.category,
+            image: prod.image,
+            event: "wishlist",
+          });
+        }
+      }
+      const next = adding ? [...prev, id] : prev.filter(x => x !== id);
       void syncWishlist(next);
       return next;
     });

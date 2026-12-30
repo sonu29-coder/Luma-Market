@@ -122,12 +122,27 @@ type PendingCheckout = {
   createdAt: number;
 };
 
+export type ProductEventType = "view" | "wishlist" | "cart";
+
+export type MockProductEvent = {
+  id: string;
+  productId: number;
+  productName: string;
+  category?: string;
+  image?: string;
+  event: ProductEventType;
+  userEmail?: string;
+  userName?: string;
+  createdAt: number;
+};
+
 type Store = {
   users: MockUser[];
   sessions: MockSession[];
   orders: MockOrder[];
   transactions: MockTransaction[];
   pendingCheckouts: PendingCheckout[];
+  productEvents: MockProductEvent[];
   wishlists: Record<string, number[]>;
 };
 
@@ -310,6 +325,7 @@ function createSeedStore(): Store {
     orders,
     transactions: buildSeedTransactions(orders),
     pendingCheckouts: [],
+    productEvents: [],
   };
 }
 
@@ -348,6 +364,7 @@ function load(): Store {
       orders: hydratedOrders,
       transactions,
       pendingCheckouts: Array.isArray(parsed.pendingCheckouts) ? parsed.pendingCheckouts : [],
+      productEvents: Array.isArray(parsed.productEvents) ? parsed.productEvents : [],
       wishlists: parsed.wishlists && typeof parsed.wishlists === "object" ? parsed.wishlists : {},
     };
     return store;
@@ -836,6 +853,37 @@ export function updateOrderStatus(orderNumber: string, status: string) {
   return { order, transaction: txn || null };
 }
 
+export function recordProductEvent(input: {
+  productId: number;
+  productName: string;
+  category?: string;
+  image?: string;
+  event: ProductEventType;
+  userEmail?: string;
+  userName?: string;
+}) {
+  if (!Number.isInteger(input.productId) || input.productId <= 0) return null;
+  if (!["view", "wishlist", "cart"].includes(input.event)) return null;
+  const store = load();
+  const entry: MockProductEvent = {
+    id: randomBytes(6).toString("hex"),
+    productId: input.productId,
+    productName: (input.productName || `Item #${input.productId}`).trim(),
+    category: input.category || "",
+    image: input.image || "",
+    event: input.event,
+    userEmail: input.userEmail || "Guest",
+    userName: input.userName || "Guest shopper",
+    createdAt: Date.now(),
+  };
+  store.productEvents.push(entry);
+  if (store.productEvents.length > 1000) {
+    store.productEvents = store.productEvents.slice(-1000);
+  }
+  save(store);
+  return entry;
+}
+
 export function getSalesDatabase() {
   const store = load();
   const buyersMap = new Map<
@@ -894,6 +942,108 @@ export function getSalesDatabase() {
     .filter(t => t.status === "REFUNDED")
     .reduce((s, t) => s + t.amount, 0);
 
+  // Build product interest & frequently-bought insights
+  const insightMap = new Map<
+    number,
+    {
+      productId: number;
+      name: string;
+      category: string;
+      image: string;
+      purchases: number;
+      revenueINR: number;
+      cartAdds: number;
+      wishlists: number;
+      views: number;
+      buyers: Set<string>;
+      lastActivityAt: number;
+    }
+  >();
+
+  const ensureInsight = (
+    productId: number,
+    name: string,
+    category?: string,
+    image?: string
+  ) => {
+    let row = insightMap.get(productId);
+    if (!row) {
+      row = {
+        productId,
+        name,
+        category: category || "",
+        image: image || "",
+        purchases: 0,
+        revenueINR: 0,
+        cartAdds: 0,
+        wishlists: 0,
+        views: 0,
+        buyers: new Set<string>(),
+        lastActivityAt: 0,
+      };
+      insightMap.set(productId, row);
+    } else {
+      if (!row.image && image) row.image = image;
+      if (!row.category && category) row.category = category;
+    }
+    return row;
+  };
+
+  for (const order of orders) {
+    if (order.status === "Cancelled") continue;
+    for (const item of order.items || []) {
+      const row = ensureInsight(item.id, item.name, item.category, item.image);
+      row.purchases += item.qty || 1;
+      row.revenueINR += (item.price || 0) * (item.qty || 1);
+      row.buyers.add(order.email.toLowerCase());
+      row.lastActivityAt = Math.max(row.lastActivityAt, order.created);
+    }
+  }
+
+  for (const ev of store.productEvents) {
+    const row = ensureInsight(ev.productId, ev.productName, ev.category, ev.image);
+    if (ev.event === "cart") row.cartAdds += 1;
+    if (ev.event === "wishlist") row.wishlists += 1;
+    if (ev.event === "view") row.views += 1;
+    row.lastActivityAt = Math.max(row.lastActivityAt, ev.createdAt);
+  }
+
+  const productInsights = Array.from(insightMap.values())
+    .map(row => {
+      const score =
+        row.purchases * 5 + row.cartAdds * 3 + row.wishlists * 2 + row.views;
+      const badge =
+        row.purchases >= 2
+          ? "Frequently Bought"
+          : row.cartAdds >= 2
+            ? "High Interest"
+            : row.purchases >= 1
+              ? "Purchased"
+              : row.wishlists >= 1 || row.views >= 2
+                ? "Trending"
+                : "Watched";
+      return {
+        productId: row.productId,
+        name: row.name,
+        category: row.category,
+        image: row.image,
+        purchases: row.purchases,
+        uniqueBuyers: row.buyers.size,
+        revenueINR: row.revenueINR,
+        cartAdds: row.cartAdds,
+        wishlists: row.wishlists,
+        views: row.views,
+        score,
+        badge,
+        lastActivityAt: row.lastActivityAt,
+      };
+    })
+    .sort((a, b) => b.score - a.score);
+
+  const recentEvents = [...store.productEvents]
+    .sort((a, b) => b.createdAt - a.createdAt)
+    .slice(0, 25);
+
   return {
     summary: {
       totalBuyers: buyers.length,
@@ -906,9 +1056,12 @@ export function getSalesDatabase() {
       paidCount: transactions.filter(t => t.status === "PAID").length,
       codCount: transactions.filter(t => t.status === "PENDING_COD").length,
       refundedCount: transactions.filter(t => t.status === "REFUNDED").length,
+      trackedEventsCount: store.productEvents.length,
     },
     buyers,
     orders,
     transactions,
+    productInsights,
+    recentEvents,
   };
 }

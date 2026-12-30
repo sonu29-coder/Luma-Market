@@ -19,6 +19,7 @@ import {
   loginOrRegisterGoogleUser,
   loginUser,
   logoutUser,
+  recordProductEvent,
   registerUser,
   removeUserGPay,
   saveUserGPay,
@@ -169,6 +170,19 @@ async function startServer() {
     }
   });
   // Buyers & Sales Database endpoints
+  app.post("/api/mock/analytics/event", (req, res) => {
+    const user = userForToken(bearer(req));
+    const entry = recordProductEvent({
+      productId: Number(req.body?.productId),
+      productName: String(req.body?.productName || ""),
+      category: String(req.body?.category || ""),
+      image: String(req.body?.image || ""),
+      event: req.body?.event,
+      userEmail: user?.email,
+      userName: user?.name,
+    });
+    return res.status(entry ? 201 : 400).json({ ok: Boolean(entry) });
+  });
   app.get("/api/mock/admin/sales", (_req, res) => {
     return res.json(getSalesDatabase());
   });

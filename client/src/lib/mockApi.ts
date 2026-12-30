@@ -102,6 +102,34 @@ export type InitiatedPayment = {
   buyerEmail: string;
 };
 
+export type ProductInsight = {
+  productId: number;
+  name: string;
+  category: string;
+  image: string;
+  purchases: number;
+  uniqueBuyers: number;
+  revenueINR: number;
+  cartAdds: number;
+  wishlists: number;
+  views: number;
+  score: number;
+  badge: string;
+  lastActivityAt: number;
+};
+
+export type ProductActivityEvent = {
+  id: string;
+  productId: number;
+  productName: string;
+  category?: string;
+  image?: string;
+  event: "view" | "wishlist" | "cart";
+  userEmail?: string;
+  userName?: string;
+  createdAt: number;
+};
+
 export type SalesDatabase = {
   summary: {
     totalBuyers: number;
@@ -114,6 +142,7 @@ export type SalesDatabase = {
     paidCount: number;
     codCount: number;
     refundedCount: number;
+    trackedEventsCount?: number;
   };
   buyers: {
     userId: string;
@@ -128,6 +157,8 @@ export type SalesDatabase = {
   }[];
   orders: PersistedOrder[];
   transactions: PersistedTransaction[];
+  productInsights: ProductInsight[];
+  recentEvents: ProductActivityEvent[];
 };
 
 const TOKEN_KEY = "luma-token";
@@ -373,6 +404,22 @@ export async function fetchSalesDatabase(): Promise<SalesDatabase> {
   const response = await fetch("/api/mock/admin/sales");
   if (!response.ok) throw new Error("Unable to load sales database.");
   return (await response.json()) as SalesDatabase;
+}
+
+export function trackProductEvent(input: {
+  productId: number;
+  productName: string;
+  category?: string;
+  image?: string;
+  event: "view" | "wishlist" | "cart";
+}): void {
+  void fetch("/api/mock/analytics/event", {
+    method: "POST",
+    headers: { ...authHeaders(), "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  }).catch(() => {
+    // Non-blocking analytics call
+  });
 }
 
 export async function adminUpdateOrderStatus(

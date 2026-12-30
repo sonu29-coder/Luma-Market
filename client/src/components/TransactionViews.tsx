@@ -518,7 +518,7 @@ export function OfficialReceiptView({
 
 export function AdminSalesView() {
   const [data, setData] = useState<SalesDatabase | null>(null);
-  const [tab, setTab] = useState<"buyers" | "orders" | "transactions">("buyers");
+  const [tab, setTab] = useState<"buyers" | "orders" | "transactions" | "insights">("insights");
   const [loading, setLoading] = useState(true);
 
   const loadData = async () => {
@@ -614,6 +614,10 @@ export function AdminSalesView() {
             <div className="shop-toolbar">
               <div className="filter-pills">
                 {[
+                  {
+                    id: "insights" as const,
+                    label: `Top & Interest (${data.productInsights?.length || 0})`,
+                  },
                   { id: "buyers" as const, label: `Buyers (${data.buyers.length})` },
                   { id: "orders" as const, label: `Orders (${data.orders.length})` },
                   { id: "transactions" as const, label: `Transactions (${data.transactions.length})` },
@@ -635,6 +639,168 @@ export function AdminSalesView() {
                 Synced with server/mock-db.json
               </span>
             </div>
+
+            {tab === "insights" && (
+              <>
+                <div className="db-table-wrap">
+                  <table className="db-table">
+                    <thead>
+                      <tr>
+                        <th>Product</th>
+                        <th>Tag</th>
+                        <th>Units Bought</th>
+                        <th>Added to Bag</th>
+                        <th>Saved / Wishlist</th>
+                        <th>Clicks / Views</th>
+                        <th>Revenue</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {(data.productInsights || []).length === 0 ? (
+                        <tr>
+                          <td colSpan={7} style={{ textAlign: "center", padding: 32, color: "var(--muted)" }}>
+                            No customer product activity recorded yet. Open a product, add to bag, or place an order to see live insights here!
+                          </td>
+                        </tr>
+                      ) : (
+                        (data.productInsights || []).map(item => (
+                          <tr key={item.productId}>
+                            <td>
+                              <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                                {item.image && (
+                                  <img
+                                    src={item.image}
+                                    alt={item.name}
+                                    style={{
+                                      width: 42,
+                                      height: 48,
+                                      objectFit: "cover",
+                                      border: "1px solid var(--line)",
+                                    }}
+                                  />
+                                )}
+                                <div>
+                                  <strong>{item.name}</strong>
+                                  <small style={{ display: "block", color: "var(--muted)" }}>
+                                    {item.category || "Home"}
+                                  </small>
+                                </div>
+                              </div>
+                            </td>
+                            <td>
+                              <span
+                                className={`receipt-status ${
+                                  item.badge === "Frequently Bought" || item.badge === "Purchased"
+                                    ? "paid"
+                                    : item.badge === "High Interest"
+                                      ? "pending"
+                                      : "paid"
+                                }`}
+                                style={{
+                                  background:
+                                    item.badge === "Trending" || item.badge === "Watched"
+                                      ? "#e7eef8"
+                                      : undefined,
+                                  color:
+                                    item.badge === "Trending" || item.badge === "Watched"
+                                      ? "#25589c"
+                                      : undefined,
+                                }}
+                              >
+                                {item.badge}
+                              </span>
+                            </td>
+                            <td>
+                              <strong>{item.purchases}</strong>
+                              <small style={{ display: "block", color: "var(--muted)" }}>
+                                {item.uniqueBuyers} buyer{item.uniqueBuyers === 1 ? "" : "s"}
+                              </small>
+                            </td>
+                            <td>
+                              <strong>{item.cartAdds}</strong>
+                            </td>
+                            <td>
+                              <strong>{item.wishlists}</strong>
+                            </td>
+                            <td>
+                              <strong>{item.views}</strong>
+                            </td>
+                            <td>
+                              <strong>{formatINR(item.revenueINR)}</strong>
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+
+                {(data.recentEvents || []).length > 0 && (
+                  <div style={{ marginTop: 28 }}>
+                    <h2 style={{ font: "400 24px Fraunces, serif", marginBottom: 14 }}>
+                      Recent customer activity
+                    </h2>
+                    <div className="db-table-wrap">
+                      <table className="db-table">
+                        <thead>
+                          <tr>
+                            <th>Product</th>
+                            <th>Customer</th>
+                            <th>Action</th>
+                            <th>Time</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {(data.recentEvents || []).map(ev => (
+                            <tr key={ev.id}>
+                              <td>
+                                <strong>{ev.productName}</strong>
+                              </td>
+                              <td>
+                                <span>{ev.userName || "Guest shopper"}</span>
+                                <small style={{ display: "block", color: "var(--muted)" }}>
+                                  {ev.userEmail}
+                                </small>
+                              </td>
+                              <td>
+                                <span
+                                  className={`receipt-status ${
+                                    ev.event === "cart"
+                                      ? "paid"
+                                      : ev.event === "wishlist"
+                                        ? "pending"
+                                        : "refunded"
+                                  }`}
+                                  style={
+                                    ev.event === "view"
+                                      ? { background: "#e7eef8", color: "#25589c" }
+                                      : undefined
+                                  }
+                                >
+                                  {ev.event === "cart"
+                                    ? "Added to bag"
+                                    : ev.event === "wishlist"
+                                      ? "Saved to wishlist"
+                                      : "Viewed item"}
+                                </span>
+                              </td>
+                              <td>
+                                {new Date(ev.createdAt).toLocaleString("en-IN", {
+                                  day: "numeric",
+                                  month: "short",
+                                  hour: "2-digit",
+                                  minute: "2-digit",
+                                })}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                )}
+              </>
+            )}
 
             {tab === "buyers" && (
               <div className="db-table-wrap">
