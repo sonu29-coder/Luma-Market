@@ -61,7 +61,11 @@ export function PaymentGatewayModal({
 
   if (!session) return null;
 
-  const isUpi = session.method.toLowerCase().includes("upi") || session.method.toLowerCase().includes("google");
+  const isPayPal = session.method.toLowerCase().includes("paypal");
+  const isUpi =
+    !isPayPal &&
+    (session.method.toLowerCase().includes("upi") ||
+      session.method.toLowerCase().includes("google"));
   const isCard = session.method.toLowerCase().includes("card");
   const isCOD = session.method.toLowerCase().includes("cash");
   const upiLink =
@@ -279,6 +283,35 @@ export function PaymentGatewayModal({
                   </div>
                 )}
 
+                {isPayPal && (
+                  <div>
+                    <div
+                      style={{
+                        background: "#f4f7fc",
+                        border: "1px solid #c9daf6",
+                        padding: "14px 16px",
+                        marginBottom: 14,
+                        fontSize: 12.5,
+                        lineHeight: 1.55,
+                      }}
+                    >
+                      <strong style={{ color: "#003087", display: "block", marginBottom: 4 }}>
+                        PayPal Checkout
+                      </strong>
+                      Approve payment of <strong>{formatINR(session.amount)}</strong> using your
+                      PayPal account{" "}
+                      <strong>{session.paypalEmail || session.buyerEmail}</strong>.
+                    </div>
+                    <button
+                      className="primary-btn full"
+                      style={{ background: "#0070ba" }}
+                      onClick={runVerification}
+                    >
+                      Approve & Pay {formatINR(session.amount)} with PayPal <ShieldCheck size={16} />
+                    </button>
+                  </div>
+                )}
+
                 {isCOD && (
                   <div>
                     <p style={{ fontSize: 13, color: "var(--muted)", lineHeight: 1.6, marginBottom: 16 }}>
@@ -318,6 +351,21 @@ export function OfficialReceiptView({
   const gst = order?.gstIncluded ?? transaction?.gstIncluded ?? Math.round(((order?.total || 0) - (order?.total || 0) / 1.12));
   const halfGst = Math.round(gst / 2);
 
+  const confettiParticles = [
+    { x: -64, y: -48, color: "#e4533d", r: 45 },
+    { x: 66, y: -42, color: "#f0b429", r: -35 },
+    { x: -78, y: 12, color: "#2a7d56", r: 70 },
+    { x: 76, y: 18, color: "#1a73e8", r: -60 },
+    { x: -34, y: -68, color: "#f08a5d", r: 20 },
+    { x: 38, y: -66, color: "#2a7d56", r: -25 },
+    { x: -48, y: 58, color: "#f0b429", r: 110 },
+    { x: 46, y: 56, color: "#e4533d", r: -95 },
+    { x: 0, y: -76, color: "#1a73e8", r: 15 },
+    { x: -68, y: -18, color: "#f08a5d", r: -45 },
+    { x: 68, y: -14, color: "#2a7d56", r: 50 },
+    { x: 18, y: 66, color: "#f08a5d", r: 30 },
+  ];
+
   return (
     <motion.div
       initial={{ opacity: 0, y: 12 }}
@@ -325,15 +373,34 @@ export function OfficialReceiptView({
       transition={{ duration: 0.35 }}
     >
       <main className="simple-page container order-confirm">
-        <motion.div
-          className="success-mark"
-          initial={{ scale: 0, rotate: -18 }}
-          animate={{ scale: 1, rotate: 0 }}
-          transition={{ type: "spring", stiffness: 260, damping: 16 }}
-        >
-          <Check size={34} strokeWidth={2.4} />
-        </motion.div>
-        <p className="eyebrow vermilion">Order confirmed</p>
+        <div className="celebration-stage">
+          {confettiParticles.map((p, idx) => (
+            <motion.span
+              key={idx}
+              className="confetti-dot"
+              style={{ background: p.color }}
+              initial={{ x: 0, y: 0, scale: 0, opacity: 1, rotate: 0 }}
+              animate={{
+                x: p.x,
+                y: p.y,
+                scale: [0, 1.25, 0.9],
+                opacity: [1, 1, 0],
+                rotate: p.r,
+              }}
+              transition={{ duration: 1.15, delay: idx * 0.03, ease: "easeOut" }}
+            />
+          ))}
+          <motion.div
+            className="success-mark"
+            style={{ marginBottom: 0, width: 76, height: 76 }}
+            initial={{ scale: 0, rotate: -22 }}
+            animate={{ scale: 1, rotate: 0 }}
+            transition={{ type: "spring", stiffness: 260, damping: 14 }}
+          >
+            <Check size={36} strokeWidth={2.6} />
+          </motion.div>
+        </div>
+        <p className="eyebrow vermilion">Congratulations · Order confirmed</p>
         <h1>
           Thank you, <em>{order?.name?.split(" ")[0] || "friend"}.</em>
         </h1>
@@ -699,8 +766,10 @@ export function AdminSalesView() {
                             value={order.status}
                             onChange={e => handleStatusChange(order.number, e.target.value)}
                           >
-                            <option value="Preparing your order">Preparing your order</option>
+                            <option value="Order Placed">Order Placed</option>
+                            <option value="Processing">Processing</option>
                             <option value="Shipped">Shipped</option>
+                            <option value="Out for Delivery">Out for Delivery</option>
                             <option value="Delivered">Delivered</option>
                             <option value="Cancelled">Cancelled</option>
                           </select>

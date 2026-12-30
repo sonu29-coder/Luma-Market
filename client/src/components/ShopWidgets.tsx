@@ -381,7 +381,7 @@ export function CartDrawer({
   open: boolean;
   items: CartItem[];
   close: () => void;
-  update: (id: number, delta: number) => void;
+  update: (cartKey: string, delta: number) => void;
   checkout: () => void;
 }) {
   const subtotal = items.reduce((s, i) => s + i.price * i.qty, 0);
@@ -465,7 +465,7 @@ export function CartDrawer({
                       <motion.div
                         layout
                         className="cart-item"
-                        key={item.id}
+                        key={item.cartKey || `${item.id}`}
                         initial={{ opacity: 0, x: 18 }}
                         animate={{ opacity: 1, x: 0 }}
                         exit={{ opacity: 0, x: -24, height: 0, paddingTop: 0, paddingBottom: 0 }}
@@ -475,7 +475,9 @@ export function CartDrawer({
                         <div className="cart-item-info">
                           <h3>{item.name}</h3>
                           <p>
-                            {item.color} · {formatINR(item.price)}
+                            {item.selectedColor || item.color}
+                            {item.selectedSize ? ` · ${item.selectedSize}` : ""} ·{" "}
+                            {formatINR(item.price)}
                           </p>
                           <div
                             style={{
@@ -488,7 +490,7 @@ export function CartDrawer({
                               <button
                                 disabled={item.qty <= 1}
                                 aria-label="Decrease quantity"
-                                onClick={() => update(item.id, -1)}
+                                onClick={() => update(item.cartKey || `${item.id}`, -1)}
                               >
                                 <Minus size={12} />
                               </button>
@@ -496,7 +498,7 @@ export function CartDrawer({
                               <button
                                 disabled={item.qty >= item.stock}
                                 aria-label="Increase quantity"
-                                onClick={() => update(item.id, 1)}
+                                onClick={() => update(item.cartKey || `${item.id}`, 1)}
                               >
                                 <Plus size={12} />
                               </button>
@@ -509,7 +511,7 @@ export function CartDrawer({
                         <button
                           className="remove"
                           aria-label={`Remove ${item.name}`}
-                          onClick={() => update(item.id, -item.qty)}
+                          onClick={() => update(item.cartKey || `${item.id}`, -item.qty)}
                         >
                           <X size={15} />
                         </button>

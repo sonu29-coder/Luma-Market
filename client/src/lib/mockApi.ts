@@ -40,6 +40,7 @@ export type PersistedTransaction = {
   currency: "INR";
   method: string;
   upiId?: string;
+  paypalEmail?: string;
   cardLast4?: string;
   status: PaymentStatus;
   gatewayRef: string;
@@ -49,6 +50,7 @@ export type PersistedTransaction = {
 
 export type PersistedOrder = {
   number: string;
+  trackingNumber?: string;
   userId?: string;
   transactionId?: string;
   paymentStatus?: PaymentStatus;
@@ -61,6 +63,7 @@ export type PersistedOrder = {
   zip: string;
   method: string;
   upiId?: string;
+  paypalEmail?: string;
   cardLast4?: string;
   subtotal?: number;
   discount?: number;
@@ -74,6 +77,7 @@ export type PersistedOrder = {
     qty: number;
     image?: string;
     color?: string;
+    size?: string;
     category?: string;
   }[];
   status: string;
@@ -92,6 +96,7 @@ export type InitiatedPayment = {
   amount: number;
   method: string;
   upiId?: string;
+  paypalEmail?: string;
   cardLast4?: string;
   buyerName: string;
   buyerEmail: string;
@@ -330,6 +335,7 @@ export async function initiatePayment(input: {
   zip: string;
   method: string;
   upiId?: string;
+  paypalEmail?: string;
   cardLast4?: string;
   items: PersistedOrder["items"];
 }): Promise<InitiatedPayment> {

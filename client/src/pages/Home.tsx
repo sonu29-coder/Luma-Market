@@ -38,6 +38,7 @@ import {
   DISCOUNT_THRESHOLD,
   formatINR,
   FREE_SHIPPING_THRESHOLD,
+  getProductVariants,
   heroSlides,
   images,
   products,
@@ -610,21 +611,29 @@ function CategoriesView() {
 function ProductView({
   id,
   add,
+  buyNow,
   wished,
   toggleWish,
 }: {
   id: string;
-  add: (p: Product, qty?: number) => void;
+  add: (p: Product, qty?: number, size?: string, color?: string) => void;
+  buyNow: (p: Product, qty: number, size: string, color: string) => void;
   wished: number[];
   toggleWish: (id: number) => void;
 }) {
   const p = products.find(x => x.id === Number(id)) || products[0];
+  const variants = useMemo(() => getProductVariants(p), [p]);
+  const [selectedSize, setSelectedSize] = useState(variants.sizes[0]);
+  const [selectedColor, setSelectedColor] = useState(variants.colors[0].name);
   const [qty, setQty] = useState(1);
 
   useEffect(() => {
+    const v = getProductVariants(p);
+    setSelectedSize(v.sizes[0]);
+    setSelectedColor(v.colors[0].name);
     setQty(1);
     window.scrollTo({ top: 0, behavior: "smooth" });
-  }, [id]);
+  }, [id, p]);
 
   const related = products.filter(x => x.id !== p.id).slice(0, 4);
 
@@ -698,6 +707,49 @@ function ProductView({
               </strong>
             </div>
 
+            <div className="variant-block">
+              <div className="variant-label">
+                <span>Select Size</span>
+                <strong>{selectedSize}</strong>
+              </div>
+              <div className="size-pills">
+                {variants.sizes.map(sz => (
+                  <button
+                    key={sz}
+                    type="button"
+                    className={selectedSize === sz ? "size-pill selected" : "size-pill"}
+                    onClick={() => setSelectedSize(sz)}
+                  >
+                    {sz}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="variant-block">
+              <div className="variant-label">
+                <span>Select Colour</span>
+                <strong>{selectedColor}</strong>
+              </div>
+              <div className="color-swatches">
+                {variants.colors.map(col => (
+                  <button
+                    key={col.name}
+                    type="button"
+                    className={
+                      selectedColor === col.name
+                        ? "color-swatch-btn selected"
+                        : "color-swatch-btn"
+                    }
+                    onClick={() => setSelectedColor(col.name)}
+                  >
+                    <span className="swatch-dot" style={{ background: col.hex }} />
+                    <span>{col.name}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
             <div className="detail-qty-row">
               <div className="qty">
                 <button
@@ -717,12 +769,19 @@ function ProductView({
               <button
                 className="primary-btn"
                 style={{ flex: 1 }}
-                onClick={() => add(p, qty)}
+                onClick={() => add(p, qty, selectedSize, selectedColor)}
               >
                 Add to bag · {formatINR(p.price * qty)}
                 <ShoppingBag size={16} />
               </button>
             </div>
+            <button
+              className="secondary-btn full"
+              style={{ borderColor: "var(--ink)", fontWeight: 600 }}
+              onClick={() => buyNow(p, qty, selectedSize, selectedColor)}
+            >
+              Buy now · Fast Checkout <ArrowRight size={15} />
+            </button>
             <button
               className={
                 wished.includes(p.id)
@@ -849,7 +908,7 @@ function CartPageView({
   checkout,
 }: {
   items: CartItem[];
-  update: (id: number, delta: number) => void;
+  update: (cartKey: string, delta: number) => void;
   checkout: () => void;
 }) {
   const { subtotal, discount, delivery, total } = computeTotals(items);
@@ -880,7 +939,7 @@ function CartPageView({
           <div className="checkout-grid">
             <div>
               {items.map(item => (
-                <div className="cart-item" key={item.id}>
+                <div className="cart-item" key={item.cartKey || `${item.id}`}>
                   <img
                     src={item.image}
                     alt={item.name}
@@ -888,7 +947,8 @@ function CartPageView({
                   />
                   <div className="cart-item-info">
                     <p className="eyebrow" style={{ marginBottom: 4 }}>
-                      {item.category} · {item.color}
+                      {item.category} · {item.selectedColor || item.color}
+                      {item.selectedSize ? ` · ${item.selectedSize}` : ""}
                     </p>
                     <h3 style={{ fontSize: 16 }}>{item.name}</h3>
                     <p>{formatINR(item.price)} each</p>
@@ -902,14 +962,14 @@ function CartPageView({
                       <div className="qty">
                         <button
                           disabled={item.qty <= 1}
-                          onClick={() => update(item.id, -1)}
+                          onClick={() => update(item.cartKey || `${item.id}`, -1)}
                         >
                           <Minus size={13} />
                         </button>
                         <span>{item.qty}</span>
                         <button
                           disabled={item.qty >= item.stock}
-                          onClick={() => update(item.id, 1)}
+                          onClick={() => update(item.cartKey || `${item.id}`, 1)}
                         >
                           <Plus size={13} />
                         </button>
@@ -917,7 +977,7 @@ function CartPageView({
                       <button
                         className="text-link"
                         style={{ fontSize: 11 }}
-                        onClick={() => update(item.id, -item.qty)}
+                        onClick={() => update(item.cartKey || `${item.id}`, -item.qty)}
                       >
                         Remove
                       </button>
@@ -1488,9 +1548,14 @@ function CheckoutView({
   placeOrder: (data: any) => Promise<void>;
   onConnectGPay: (input: { upiId: string; displayName?: string }) => Promise<void>;
 }) {
-  const [method, setMethod] = useState<"Google Pay (UPI)" | "Card" | "Cash on delivery">(
-    "Google Pay (UPI)"
-  );
+  const [method, setMethod] = useState<
+    | "Google Pay (GPay)"
+    | "PayPal"
+    | "UPI"
+    | "Credit Card"
+    | "Debit Card"
+    | "Cash on delivery"
+  >("Google Pay (GPay)");
   const [busy, setBusy] = useState(false);
   const [connecting, setConnecting] = useState(false);
   const [form, setForm] = useState({
@@ -1502,7 +1567,11 @@ function CheckoutView({
     state: "Karnataka",
     zip: "",
     upi: user?.gpay?.upiId || "",
+    paypalEmail: user?.email || "",
     card: "",
+    cardName: user?.name || "",
+    cardExpiry: "",
+    cardCvv: "",
   });
 
   useEffect(() => {
@@ -1514,12 +1583,16 @@ function CheckoutView({
         phone: prev.phone || user.phone || "",
         city: prev.city || user.city || "",
         upi: prev.upi || user.gpay?.upiId || "",
+        paypalEmail: prev.paypalEmail || user.email,
+        cardName: prev.cardName || user.name,
       }));
     }
   }, [user]);
 
   const { subtotal, discount, delivery, total } = computeTotals(items);
   const activeUpi = (form.upi || user?.gpay?.upiId || "").trim();
+  const isUpiMethod = method === "Google Pay (GPay)" || method === "UPI";
+  const isCardMethod = method === "Credit Card" || method === "Debit Card";
   const upiLink = activeUpi
     ? buildUpiDeepLink(
         activeUpi,
@@ -1584,8 +1657,9 @@ function CheckoutView({
                   state: form.state,
                   zip: form.zip,
                   method,
-                  upiId: method === "Google Pay (UPI)" ? form.upi.trim() : undefined,
-                  cardLast4: method === "Card" ? digitsOnly.slice(-4) || "4242" : undefined,
+                  upiId: isUpiMethod ? form.upi.trim() : undefined,
+                  paypalEmail: method === "PayPal" ? form.paypalEmail.trim() : undefined,
+                  cardLast4: isCardMethod ? digitsOnly.slice(-4) || "4242" : undefined,
                   subtotal,
                   discount,
                   delivery,
@@ -1596,7 +1670,8 @@ function CheckoutView({
                     price: i.price,
                     qty: i.qty,
                     image: i.image,
-                    color: i.color,
+                    color: i.selectedColor || i.color,
+                    size: i.selectedSize,
                     category: i.category,
                   })),
                 });
@@ -1677,58 +1752,84 @@ function CheckoutView({
             />
 
             <h2>Payment method</h2>
-            <div className="payment-options">
+            <div className="payment-options-grid">
               {[
-                { key: "Google Pay (UPI)" as const, icon: Smartphone, label: "Google Pay / UPI" },
-                { key: "Card" as const, icon: CreditCard, label: "Card" },
-                {
-                  key: "Cash on delivery" as const,
-                  icon: Banknote,
-                  label: "Cash on delivery",
-                },
-              ].map(({ key, icon: Icon, label }) => (
+                { key: "Google Pay (GPay)" as const, label: "Google Pay" },
+                { key: "PayPal" as const, label: "PayPal" },
+                { key: "UPI" as const, label: "UPI Apps" },
+                { key: "Credit Card" as const, label: "Credit Card" },
+                { key: "Debit Card" as const, label: "Debit Card" },
+                { key: "Cash on delivery" as const, label: "Cash on Delivery" },
+              ].map(({ key, label }) => (
                 <button
                   type="button"
                   key={key}
                   className={method === key ? "selected" : ""}
                   onClick={() => setMethod(key)}
                 >
-                  {key === "Google Pay (UPI)" ? <GPayLogoIcon /> : <Icon size={18} />}
-                  <span>{label}</span>
-                  {method === key && (
-                    <Check size={13} color="var(--accent)" />
+                  {key === "Google Pay (GPay)" && <GPayLogoIcon />}
+                  {key === "PayPal" && (
+                    <span
+                      style={{
+                        width: 28,
+                        height: 28,
+                        borderRadius: "50%",
+                        background: "#003087",
+                        color: "#fff",
+                        display: "grid",
+                        placeItems: "center",
+                        fontWeight: 700,
+                        fontSize: 13,
+                      }}
+                    >
+                      P
+                    </span>
                   )}
+                  {key === "UPI" && <Smartphone size={18} />}
+                  {(key === "Credit Card" || key === "Debit Card") && (
+                    <CreditCard size={18} />
+                  )}
+                  {key === "Cash on delivery" && <Banknote size={18} />}
+                  <span>{label}</span>
+                  {method === key && <Check size={13} color="var(--accent)" />}
                 </button>
               ))}
             </div>
 
-            {method === "Google Pay (UPI)" && (
+            {isUpiMethod && (
               <div
                 className={user?.gpay ? "gpay-card connected" : "gpay-card"}
                 style={{ marginBottom: 18, marginTop: 0 }}
               >
                 <div className="gpay-head">
                   <div className="gpay-brand">
-                    <GPayLogoIcon />
-                    <span>Connect your Google Pay</span>
+                    {method === "Google Pay (GPay)" ? <GPayLogoIcon /> : <Smartphone size={18} />}
+                    <span>{method === "Google Pay (GPay)" ? "Google Pay (GPay)" : "Pay with any UPI app"}</span>
                   </div>
                   {user?.gpay && (
                     <span className="gpay-status">
-                      <Check size={11} /> Connected
+                      <Check size={11} /> Saved
                     </span>
                   )}
                 </div>
 
                 <input
                   required
-                  placeholder="Enter your GPay UPI ID (e.g. yourname@okicici)"
+                  placeholder={
+                    method === "Google Pay (GPay)"
+                      ? "Enter your GPay UPI ID (e.g. yourname@okicici)"
+                      : "Enter UPI ID (e.g. name@ybl or name@paytm)"
+                  }
                   value={form.upi}
                   onChange={e => setForm({ ...form, upi: e.target.value })}
                   style={{ marginBottom: 8, background: "white" }}
                 />
 
                 <div className="upi-chips">
-                  {UPI_HANDLES.map(handle => (
+                  {(method === "Google Pay (GPay)"
+                    ? UPI_HANDLES
+                    : ["@ybl", "@ibl", "@paytm", "@upi"]
+                  ).map(handle => (
                     <button
                       key={handle}
                       type="button"
@@ -1755,7 +1856,7 @@ function CheckoutView({
                         setConnecting(true);
                         try {
                           await onConnectGPay({ upiId: form.upi, displayName: form.name || user.name });
-                          toast.success("GPay UPI ID saved to your account!");
+                          toast.success("UPI ID saved for faster checkout!");
                         } catch (err) {
                           toast.error(err instanceof Error ? err.message : "Invalid UPI ID.");
                         } finally {
@@ -1763,7 +1864,7 @@ function CheckoutView({
                         }
                       }}
                     >
-                      {connecting ? "Saving..." : "Save to my account"}
+                      {connecting ? "Saving..." : "Save UPI ID"}
                     </button>
                   )}
 
@@ -1787,33 +1888,72 @@ function CheckoutView({
                     className="gpay-pay-btn"
                     style={{ marginTop: 12 }}
                     onClick={() =>
-                      toast.info(`Opening Google Pay link for ${formatINR(total)}`)
+                      toast.info(`Opening payment app for ${formatINR(total)}`)
                     }
                   >
-                    <span>Pay {formatINR(total)} with Google Pay app</span>
+                    <span>Pay {formatINR(total)} with {method === "Google Pay (GPay)" ? "Google Pay" : "UPI App"}</span>
                     <ExternalLink size={14} />
                   </a>
                 )}
-                <small
-                  style={{
-                    display: "block",
-                    fontSize: 10,
-                    color: "var(--muted)",
-                    marginTop: 9,
-                  }}
-                >
-                  Uses the official <code>upi://pay</code> deep link on mobile. In desktop preview, click Place order below to record your order in history.
-                </small>
               </div>
             )}
-            {method === "Card" && (
-              <input
-                required
-                pattern="[0-9 ]{12,19}"
-                placeholder="Card number (demo: 4242 4242 4242 4242)"
-                value={form.card}
-                onChange={e => setForm({ ...form, card: e.target.value })}
-              />
+
+            {method === "PayPal" && (
+              <div className="gpay-card" style={{ marginBottom: 18, marginTop: 0 }}>
+                <p style={{ fontSize: 12, color: "var(--muted)", margin: "0 0 10px" }}>
+                  Enter your PayPal email to continue securely with PayPal Express Checkout.
+                </p>
+                <input
+                  required
+                  type="email"
+                  placeholder="your-email@paypal.com"
+                  value={form.paypalEmail}
+                  onChange={e => setForm({ ...form, paypalEmail: e.target.value })}
+                  style={{ marginBottom: 0, background: "white" }}
+                />
+              </div>
+            )}
+
+            {isCardMethod && (
+              <div className="gpay-card" style={{ marginBottom: 18, marginTop: 0 }}>
+                <p style={{ fontSize: 12, color: "var(--muted)", margin: "0 0 10px" }}>
+                  Enter your {method.toLowerCase()} details. You&apos;ll verify with a quick OTP step next.
+                </p>
+                <input
+                  required
+                  placeholder="Cardholder name"
+                  value={form.cardName}
+                  onChange={e => setForm({ ...form, cardName: e.target.value })}
+                  style={{ background: "white" }}
+                />
+                <input
+                  required
+                  pattern="[0-9 ]{12,19}"
+                  placeholder="Card number (demo: 4242 4242 4242 4242)"
+                  value={form.card}
+                  onChange={e => setForm({ ...form, card: e.target.value })}
+                  style={{ background: "white" }}
+                />
+                <div className="form-row">
+                  <input
+                    required
+                    placeholder="Expiry (MM/YY)"
+                    maxLength={5}
+                    value={form.cardExpiry}
+                    onChange={e => setForm({ ...form, cardExpiry: e.target.value })}
+                    style={{ background: "white", marginBottom: 0 }}
+                  />
+                  <input
+                    required
+                    type="password"
+                    maxLength={4}
+                    placeholder="CVV"
+                    value={form.cardCvv}
+                    onChange={e => setForm({ ...form, cardCvv: e.target.value.replace(/\D/g, "") })}
+                    style={{ background: "white", marginBottom: 0 }}
+                  />
+                </div>
+              </div>
             )}
             <button className="primary-btn full" type="submit" disabled={busy}>
               {busy
@@ -1963,9 +2103,10 @@ function OrdersView({
   });
 
   const stepIndexForStatus = (status: string) => {
-    if (status === "Delivered") return 4;
+    if (status === "Delivered") return 5;
+    if (status === "Out for Delivery") return 4;
     if (status === "Shipped") return 3;
-    if (status === "Preparing your order") return 2;
+    if (status === "Processing" || status === "Preparing your order") return 2;
     if (status === "Cancelled") return 0;
     return 1;
   };
@@ -2117,28 +2258,55 @@ function OrdersView({
                             transition={{ duration: 0.25 }}
                           >
                             {order.status !== "Cancelled" && (
-                              <div className="order-stepper">
-                                {[
-                                  "Placed",
-                                  "Preparing",
-                                  "Shipped",
-                                  "Delivered",
-                                ].map((label, idx) => (
-                                  <div
-                                    key={label}
-                                    className={`step-node ${
-                                      idx < step ? "done" : ""
-                                    } ${
-                                      order.status === "Delivered"
-                                        ? "delivered"
-                                        : ""
-                                    }`}
-                                  >
-                                    <div className="step-bar" />
-                                    <span>{label}</span>
-                                  </div>
-                                ))}
-                              </div>
+                              <>
+                                <div className="tracking-meta-row">
+                                  <span>
+                                    Tracking ID:{" "}
+                                    <strong style={{ fontFamily: "'DM Mono', monospace" }}>
+                                      {order.trackingNumber || `LMTRK${order.number.slice(-5)}`}
+                                    </strong>
+                                  </span>
+                                  <span>
+                                    Current status: <strong>{order.status}</strong>
+                                  </span>
+                                  <span>
+                                    Est. delivery:{" "}
+                                    <strong>
+                                      {order.status === "Delivered"
+                                        ? "Delivered"
+                                        : new Date(
+                                            order.created + 1000 * 60 * 60 * 24 * 4
+                                          ).toLocaleDateString("en-IN", {
+                                            day: "numeric",
+                                            month: "short",
+                                          })}
+                                    </strong>
+                                  </span>
+                                </div>
+                                <div className="order-stepper-5">
+                                  {[
+                                    "Order Placed",
+                                    "Processing",
+                                    "Shipped",
+                                    "Out for Delivery",
+                                    "Delivered",
+                                  ].map((label, idx) => (
+                                    <div
+                                      key={label}
+                                      className={`step-node ${
+                                        idx < step ? "done" : ""
+                                      } ${
+                                        order.status === "Delivered"
+                                          ? "delivered"
+                                          : ""
+                                      }`}
+                                    >
+                                      <div className="step-bar" />
+                                      <span>{label}</span>
+                                    </div>
+                                  ))}
+                                </div>
+                              </>
                             )}
 
                             <div className="order-items-strip">
@@ -2425,21 +2593,41 @@ export default function Home() {
     setUser(next);
   };
 
-  const add = (p: Product, qty = 1) => {
+  const add = (p: Product, qty = 1, size?: string, color?: string) => {
+    const v = getProductVariants(p);
+    const chosenSize = size || v.sizes[0];
+    const chosenColor = color || v.colors[0].name;
+    const cartKey = `${p.id}::${chosenSize}::${chosenColor}`;
     setItems(prev => {
-      const found = prev.find(i => i.id === p.id);
+      const found = prev.find(i => (i.cartKey || `${i.id}`) === cartKey);
       const nextQty = (found?.qty || 0) + qty;
       if (nextQty > p.stock) {
         toast.error(`${p.name} is limited to ${p.stock} in stock.`);
         return prev;
       }
       return found
-        ? prev.map(i => (i.id === p.id ? { ...i, qty: nextQty } : i))
-        : [...prev, { ...p, qty }];
+        ? prev.map(i =>
+            (i.cartKey || `${i.id}`) === cartKey ? { ...i, qty: nextQty } : i
+          )
+        : [
+            ...prev,
+            {
+              ...p,
+              qty,
+              selectedSize: chosenSize,
+              selectedColor: chosenColor,
+              cartKey,
+            },
+          ];
     });
-    toast.success(`${p.name} added to your bag`, {
+    toast.success(`${p.name} (${chosenSize}, ${chosenColor}) added to your bag`, {
       action: { label: "View bag", onClick: () => setCartOpen(true) },
     });
+  };
+
+  const buyNow = (p: Product, qty: number, size: string, color: string) => {
+    add(p, qty, size, color);
+    setLocation("/checkout");
   };
 
   const toggleWish = (id: number) => {
@@ -2452,11 +2640,13 @@ export default function Home() {
     });
   };
 
-  const update = (id: number, delta: number) => {
+  const update = (cartKey: string, delta: number) => {
     setItems(prev =>
       prev
         .map(i =>
-          i.id === id ? { ...i, qty: Math.min(i.stock, i.qty + delta) } : i
+          (i.cartKey || `${i.id}`) === cartKey
+            ? { ...i, qty: Math.min(i.stock, i.qty + delta) }
+            : i
         )
         .filter(i => i.qty > 0)
     );
@@ -2479,6 +2669,7 @@ export default function Home() {
         zip: data.zip,
         method: data.method,
         upiId: data.upiId,
+        paypalEmail: data.paypalEmail,
         cardLast4: data.cardLast4,
         items: data.items,
       });
@@ -2545,6 +2736,7 @@ export default function Home() {
       <ProductView
         id={path.split("/")[2]}
         add={add}
+        buyNow={buyNow}
         wished={wished}
         toggleWish={toggleWish}
       />
@@ -2606,24 +2798,11 @@ export default function Home() {
     );
   } else if (path === "/about" || path === "/contact") {
     body = <StaticInfoView type={path === "/about" ? "about" : "contact"} />;
-  } else if (!user) {
-    body = (
-      <AuthAndAccountView
-        mode="login"
-        user={user}
-        orders={orders}
-        wishCount={wished.length}
-        onAuth={onAuth}
-        onGoogleAuth={onGoogleAuth}
-        onLogout={onLogout}
-        onProfileUpdate={onProfileUpdate}
-      />
-    );
   } else {
     body = <HomeView wished={wished} toggleWish={toggleWish} add={add} />;
   }
 
-  const isFullScreenSignIn = (!user && path === "/") || (!user && path === "/login");
+  const isFullScreenSignIn = !user && path === "/login";
 
   return (
     <div>

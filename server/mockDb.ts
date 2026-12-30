@@ -36,6 +36,7 @@ export type MockOrderItem = {
   qty: number;
   image?: string;
   color?: string;
+  size?: string;
   category?: string;
 };
 
@@ -62,6 +63,7 @@ export type MockTransaction = {
   currency: "INR";
   method: string;
   upiId?: string;
+  paypalEmail?: string;
   cardLast4?: string;
   status: PaymentStatus;
   gatewayRef: string;
@@ -71,6 +73,7 @@ export type MockTransaction = {
 
 export type MockOrder = {
   number: string;
+  trackingNumber?: string;
   userId: string;
   transactionId?: string;
   paymentStatus?: PaymentStatus;
@@ -83,6 +86,7 @@ export type MockOrder = {
   zip: string;
   method: string;
   upiId?: string;
+  paypalEmail?: string;
   cardLast4?: string;
   subtotal?: number;
   discount?: number;
@@ -107,6 +111,7 @@ type PendingCheckout = {
   zip: string;
   method: string;
   upiId?: string;
+  paypalEmail?: string;
   cardLast4?: string;
   subtotal: number;
   discount: number;
@@ -573,6 +578,7 @@ export function initiateTransaction(
     zip: string;
     method: string;
     upiId?: string;
+    paypalEmail?: string;
     cardLast4?: string;
     items: MockOrderItem[];
   }
@@ -602,6 +608,7 @@ export function initiateTransaction(
     zip: input.zip.trim(),
     method: input.method,
     upiId: input.upiId?.trim() || undefined,
+    paypalEmail: input.paypalEmail?.trim() || undefined,
     cardLast4: input.cardLast4?.trim() || undefined,
     subtotal: totals.subtotal,
     discount: totals.discount,
@@ -631,6 +638,7 @@ export function initiateTransaction(
     amount: totals.total,
     method: pending.method,
     upiId: pending.upiId,
+    paypalEmail: pending.paypalEmail,
     cardLast4: pending.cardLast4,
     buyerName: pending.name,
     buyerEmail: pending.email,
@@ -686,6 +694,7 @@ export function confirmTransaction(
     currency: "INR",
     method: pending.method,
     upiId: pending.upiId,
+    paypalEmail: pending.paypalEmail,
     cardLast4: pending.cardLast4,
     status,
     gatewayRef,
@@ -695,6 +704,7 @@ export function confirmTransaction(
 
   const order: MockOrder = {
     number: pending.orderNumber,
+    trackingNumber: `LMTRK${String(now).slice(-8)}`,
     userId: user.id,
     transactionId: transaction.id,
     paymentStatus: status,
@@ -707,6 +717,7 @@ export function confirmTransaction(
     zip: pending.zip,
     method: pending.method,
     upiId: pending.upiId,
+    paypalEmail: pending.paypalEmail,
     cardLast4: pending.cardLast4,
     subtotal: pending.subtotal,
     discount: pending.discount,
@@ -714,7 +725,7 @@ export function confirmTransaction(
     gstIncluded: pending.gstIncluded,
     total: pending.total,
     items: pending.items,
-    status: "Preparing your order",
+    status: "Order Placed",
     created: now,
   };
 
@@ -795,8 +806,11 @@ export function cancelOrder(token: string | undefined, orderNumber: string) {
 
 export function updateOrderStatus(orderNumber: string, status: string) {
   const allowed = [
+    "Order Placed",
+    "Processing",
     "Preparing your order",
     "Shipped",
+    "Out for Delivery",
     "Delivered",
     "Cancelled",
   ];

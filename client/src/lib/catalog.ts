@@ -41,7 +41,109 @@ export type Product = {
   sku: string;
 };
 
-export type CartItem = Product & { qty: number };
+export type ColorOption = { name: string; hex: string };
+
+export type CartItem = Product & {
+  qty: number;
+  selectedSize: string;
+  selectedColor: string;
+  cartKey: string;
+};
+
+export function getProductVariants(product: Product): {
+  sizes: string[];
+  colors: ColorOption[];
+} {
+  const name = product.name.toLowerCase();
+  if (product.category === "Lighting") {
+    return {
+      sizes: ["Small (32 cm)", "Standard (42 cm)", "Tall (52 cm)"],
+      colors: [
+        { name: product.color, hex: "#d4bfa3" },
+        { name: "Warm Brass", hex: "#b5914f" },
+        { name: "Matte Charcoal", hex: "#2f2e2b" },
+      ],
+    };
+  }
+  if (product.category === "Textiles") {
+    if (name.includes("cushion")) {
+      return {
+        sizes: ["40 × 40 cm", "50 × 50 cm", "60 × 60 cm"],
+        colors: [
+          { name: product.color, hex: "#ded5c5" },
+          { name: "Terracotta", hex: "#c66a50" },
+          { name: "Sage Green", hex: "#8e9b85" },
+        ],
+      };
+    }
+    if (name.includes("towel") || name.includes("robe")) {
+      return {
+        sizes: ["Hand Set", "Bath Set", "Full Spa Set"],
+        colors: [
+          { name: product.color, hex: "#efe9df" },
+          { name: "Clay", hex: "#b98d77" },
+          { name: "Olive Mist", hex: "#8c927d" },
+        ],
+      };
+    }
+    return {
+      sizes: ["Single", "Queen", "King"],
+      colors: [
+        { name: product.color, hex: "#e4d9c8" },
+        { name: "Charcoal", hex: "#3d3c38" },
+        { name: "Rust", hex: "#b85d43" },
+      ],
+    };
+  }
+  if (product.category === "Kitchen") {
+    if (name.includes("dinner") || name.includes("plate")) {
+      return {
+        sizes: ["Set of 4", "Set of 6", "Set of 12"],
+        colors: [
+          { name: product.color, hex: "#ece9e1" },
+          { name: "Oat", hex: "#d5cbb8" },
+          { name: "Slate", hex: "#5a6065" },
+        ],
+      };
+    }
+    if (name.includes("mug")) {
+      return {
+        sizes: ["Pair (2)", "Set of 4", "Set of 6"],
+        colors: [
+          { name: product.color, hex: "#b58b6f" },
+          { name: "Cream", hex: "#eee8dc" },
+          { name: "Moss", hex: "#7d8871" },
+        ],
+      };
+    }
+    return {
+      sizes: ["Standard", "Medium", "Large"],
+      colors: [
+        { name: product.color, hex: "#cab8a2" },
+        { name: "Walnut", hex: "#6f4e37" },
+        { name: "Chalk", hex: "#eae7e0" },
+      ],
+    };
+  }
+  if (product.category === "Wellness") {
+    return {
+      sizes: ["150 ml / g", "250 ml / g", "Gift Duo"],
+      colors: [
+        { name: product.color, hex: "#c38e56" },
+        { name: "Smoked Glass", hex: "#4a4641" },
+        { name: "Clear", hex: "#e4e6e5" },
+      ],
+    };
+  }
+  return {
+    sizes: ["Small", "Medium", "Large"],
+    colors: [
+      { name: product.color, hex: "#d8cfc2" },
+      { name: "Terracotta", hex: "#c67152" },
+      { name: "Charcoal", hex: "#383632" },
+    ],
+  };
+}
 
 export const categories = [
   "All",
