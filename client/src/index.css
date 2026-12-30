@@ -2716,3 +2716,139 @@ footer {
     grid-template-columns: 1fr;
   }
 }
+
+/* Clean Luxury Sign-In Screen */
+.signin-shell {
+  min-height: 100vh;
+  display: grid;
+  grid-template-columns: 1.08fr 0.92fr;
+  background: var(--paper);
+}
+
+.signin-visual {
+  position: relative;
+  overflow: hidden;
+  min-height: 100vh;
+}
+
+.signin-visual img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.signin-visual::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(24, 23, 20, 0.22) 0%, rgba(24, 23, 20, 0.08) 45%, rgba(24, 23, 20, 0.72) 100%);
+}
+
+.signin-brand-top {
+  position: absolute;
+  top: 32px;
+  left: 36px;
+  z-index: 2;
+  color: #f7f5f0;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.05em;
+}
+
+.signin-visual-copy {
+  position: absolute;
+  left: 40px;
+  right: 40px;
+  bottom: 42px;
+  z-index: 2;
+  color: #f7f5f0;
+  max-width: 480px;
+}
+
+.signin-visual-copy h1 {
+  font: 400 clamp(36px, 4vw, 54px)/1.02 Fraunces, Georgia, serif;
+  letter-spacing: -0.03em;
+  margin: 0 0 14px;
+}
+
+.signin-visual-copy p {
+  font-size: 14px;
+  line-height: 1.65;
+  opacity: 0.9;
+  margin: 0;
+}
+
+.signin-panel {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  padding: 48px 44px;
+  background: var(--paper);
+}
+
+.signin-card {
+  width: 100%;
+  max-width: 400px;
+  text-align: center;
+}
+
+.signin-card h2 {
+  font: 500 clamp(30px, 3vw, 40px)/1.08 Fraunces, Georgia, serif;
+  letter-spacing: -0.03em;
+  margin: 0 0 12px;
+}
+
+.signin-card p.signin-sub {
+  font-size: 14px;
+  line-height: 1.65;
+  color: var(--muted);
+  margin: 0 0 32px;
+}
+
+.signin-google-box {
+  background: var(--cream);
+  border: 1px solid var(--line);
+  padding: 28px 24px 20px;
+  margin-bottom: 28px;
+}
+
+.signin-perks {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 14px 22px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.signin-perks span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+@media (max-width: 900px) {
+  .signin-shell {
+    grid-template-columns: 1fr;
+  }
+  .signin-visual {
+    min-height: 300px;
+  }
+  .signin-visual-copy {
+    left: 24px;
+    right: 24px;
+    bottom: 24px;
+  }
+  .signin-brand-top {
+    top: 20px;
+    left: 24px;
+  }
+  .signin-panel {
+    padding: 40px 24px 56px;
+  }
+}

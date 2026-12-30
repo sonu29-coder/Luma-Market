@@ -1398,155 +1398,81 @@ function AuthAndAccountView({
       animate="animate"
       exit="exit"
       transition={{ duration: 0.35 }}
+      className="signin-shell"
     >
-      <main className="container" style={{ paddingTop: 48, paddingBottom: 90 }}>
-        <div
-          style={{
-            display: "grid",
-            gridTemplateColumns: "minmax(0, 1.08fr) minmax(0, 0.92fr)",
-            border: "1px solid var(--line)",
-            background: "var(--paper)",
-            minHeight: 590,
-            overflow: "hidden",
-          }}
-        >
-          {/* Editorial Image Panel */}
-          <div style={{ position: "relative", minHeight: 420, overflow: "hidden" }}>
-            <img
-              src={images.hero}
-              alt="Luma Market curated home essentials"
-              style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
-            />
-            <div
-              style={{
-                position: "absolute",
-                inset: 0,
-                background:
-                  "linear-gradient(180deg, rgba(24,23,20,0.12) 0%, rgba(24,23,20,0.72) 100%)",
-              }}
-            />
-            <div
-              style={{
-                position: "absolute",
-                left: 36,
-                right: 36,
-                bottom: 36,
-                color: "#f7f5f0",
-              }}
-            >
-              <p
-                style={{
-                  font: "10px 'DM Mono', monospace",
-                  textTransform: "uppercase",
-                  letterSpacing: "0.16em",
-                  marginBottom: 10,
-                  opacity: 0.9,
-                }}
-              >
-                Luma Market · India
-              </p>
-              <h1
-                style={{
-                  font: "400 clamp(34px, 3.6vw, 48px)/1.02 Fraunces, Georgia, serif",
-                  margin: "0 0 14px",
-                  letterSpacing: "-0.03em",
-                }}
-              >
-                Thoughtful essentials for <em>slower</em> living.
-              </h1>
-              <div
-                style={{
-                  display: "flex",
-                  flexWrap: "wrap",
-                  gap: 18,
-                  fontSize: 12,
-                  opacity: 0.92,
-                }}
-              >
-                <span>✓ Free delivery over {formatINR(FREE_SHIPPING_THRESHOLD)}</span>
-                <span>✓ 30-day easy returns</span>
-                <span>✓ Crafted in India</span>
-              </div>
-            </div>
-          </div>
-
-          {/* Google-Only Verified Account Sign-In */}
-          <div
+      <div className="signin-visual">
+        <img src={images.hero} alt="Luma Market home essentials" />
+        <div className="signin-brand-top">
+          <span className="logo-letter">L</span>
+          <span>Luma</span>
+        </div>
+        <div className="signin-visual-copy">
+          <p
             style={{
-              padding: "48px 40px",
-              display: "flex",
-              flexDirection: "column",
-              justifyContent: "center",
-              background: "var(--paper)",
+              font: "10px 'DM Mono', monospace",
+              textTransform: "uppercase",
+              letterSpacing: "0.16em",
+              marginBottom: 12,
+              opacity: 0.85,
             }}
           >
-            <div style={{ maxWidth: 380, width: "100%", margin: "0 auto" }}>
-              <p className="eyebrow vermilion" style={{ marginBottom: 10 }}>
-                Verified access
-              </p>
-              <h2
-                style={{
-                  font: "500 34px/1.08 Fraunces, Georgia, serif",
-                  letterSpacing: "-0.03em",
-                  margin: "0 0 12px",
-                }}
-              >
-                Sign in with <em>Google.</em>
-              </h2>
-              <p style={{ fontSize: 13.5, color: "var(--muted)", lineHeight: 1.65, margin: "0 0 28px" }}>
-                Only verified Google accounts can sign in or create an account on Luma Market.
-                Your email and profile are securely verified by Google.
-              </p>
+            Luma Market · India
+          </p>
+          <h1>
+            Thoughtful pieces for <em>everyday</em> calm.
+          </h1>
+          <p>
+            Handpicked ceramics, soft linen, and warm lighting made in small batches across India.
+          </p>
+        </div>
+      </div>
 
-              {authError && (
-                <div className="auth-error" style={{ marginBottom: 16 }}>
-                  <AlertCircle size={16} />
-                  <span>{authError}</span>
-                </div>
-              )}
+      <div className="signin-panel">
+        <div className="signin-card">
+          <p className="eyebrow vermilion" style={{ justifyContent: "center", marginBottom: 12 }}>
+            Welcome to Luma
+          </p>
+          <h2>
+            Good to see <em>you.</em>
+          </h2>
+          <p className="signin-sub">
+            Sign in with your Google account to browse the collection, save favourites, and track your orders.
+          </p>
 
-              <GoogleSignInButton
-                onCredential={async credential => {
-                  setAuthError("");
-                  await onGoogleAuth(credential);
-                  toast.success("Signed in with your verified Google account!");
-                }}
-                onError={msg => {
-                  setAuthError(msg);
-                  toast.error(msg);
-                }}
-              />
-
-              <div
-                style={{
-                  marginTop: 28,
-                  paddingTop: 20,
-                  borderTop: "1px solid var(--line)",
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: 10,
-                  fontSize: 12,
-                  color: "var(--muted)",
-                }}
-              >
-                <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                  <ShieldCheck size={15} color="var(--accent)" />
-                  Verified Google email required — no anonymous sign-ups
-                </span>
-                <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                  <Check size={15} color="var(--accent)" />
-                  Instant access to your wishlist, bag, and order history
-                </span>
-                <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                  <Check size={15} color="var(--accent)" />
-                  Free delivery across India over {formatINR(FREE_SHIPPING_THRESHOLD)}
-                </span>
-              </div>
+          {authError && (
+            <div className="auth-error" style={{ marginBottom: 16, textAlign: "left" }}>
+              <AlertCircle size={16} />
+              <span>{authError}</span>
             </div>
+          )}
+
+          <div className="signin-google-box">
+            <GoogleSignInButton
+              onCredential={async credential => {
+                setAuthError("");
+                await onGoogleAuth(credential);
+                toast.success("Welcome to Luma Market!");
+              }}
+              onError={msg => {
+                setAuthError(msg);
+                toast.error(msg);
+              }}
+            />
+          </div>
+
+          <div className="signin-perks">
+            <span>
+              <Truck size={14} color="var(--accent)" /> Free delivery over {formatINR(FREE_SHIPPING_THRESHOLD)}
+            </span>
+            <span>
+              <ShieldCheck size={14} color="var(--accent)" /> Safe Google sign-in
+            </span>
+            <span>
+              <RotateCcw size={14} color="var(--accent)" /> 30-day easy returns
+            </span>
           </div>
         </div>
-      </main>
-      <Footer />
+      </div>
     </motion.div>
   );
 }
@@ -2697,15 +2623,19 @@ export default function Home() {
     body = <HomeView wished={wished} toggleWish={toggleWish} add={add} />;
   }
 
+  const isFullScreenSignIn = (!user && path === "/") || (!user && path === "/login");
+
   return (
     <div>
-      <ScrollProgressBar />
-      <Header
-        count={items.reduce((s, i) => s + i.qty, 0)}
-        wishCount={wished.length}
-        user={user}
-        onCart={() => setCartOpen(true)}
-      />
+      {!isFullScreenSignIn && <ScrollProgressBar />}
+      {!isFullScreenSignIn && (
+        <Header
+          count={items.reduce((s, i) => s + i.qty, 0)}
+          wishCount={wished.length}
+          user={user}
+          onCart={() => setCartOpen(true)}
+        />
+      )}
       <AnimatePresence mode="wait">
         <div key={path}>{body}</div>
       </AnimatePresence>
