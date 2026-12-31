@@ -400,6 +400,43 @@ export async function confirmPayment(input: {
   return payload as { order: PersistedOrder; transaction: PersistedTransaction };
 }
 
+export type InventoryOverride = {
+  price?: number;
+  oldPrice?: number;
+  stock?: number;
+  inStock?: boolean;
+  updatedAt?: number;
+};
+
+export async function fetchInventoryOverrides(): Promise<
+  Record<string, InventoryOverride>
+> {
+  try {
+    const response = await fetch("/api/mock/inventory");
+    if (!response.ok) return {};
+    const payload = await response.json();
+    return (payload.inventory || {}) as Record<string, InventoryOverride>;
+  } catch {
+    return {};
+  }
+}
+
+export async function adminUpdateInventory(
+  productId: number,
+  input: { price?: number; oldPrice?: number; stock?: number; inStock?: boolean }
+): Promise<{ productId: number; override: InventoryOverride }> {
+  const response = await fetch(`/api/mock/admin/inventory/${productId}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
+  const payload = await response.json();
+  if (!response.ok) {
+    throw new Error(payload.error || "Unable to update inventory.");
+  }
+  return payload as { productId: number; override: InventoryOverride };
+}
+
 export async function fetchSalesDatabase(): Promise<SalesDatabase> {
   const response = await fetch("/api/mock/admin/sales");
   if (!response.ok) throw new Error("Unable to load sales database.");

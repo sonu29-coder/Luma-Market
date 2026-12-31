@@ -34,6 +34,7 @@ export type Product = {
   rating: number;
   reviews: number;
   stock: number;
+  inStock?: boolean;
   materials: string;
   dimensions: string;
   origin: string;

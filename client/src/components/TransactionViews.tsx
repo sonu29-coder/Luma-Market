@@ -17,11 +17,14 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
-import { formatINR } from "@/lib/catalog";
+import { formatINR, products as baseCatalogProducts } from "@/lib/catalog";
 import {
+  adminUpdateInventory,
   adminUpdateOrderStatus,
+  fetchInventoryOverrides,
   fetchSalesDatabase,
   type InitiatedPayment,
+  type InventoryOverride,
   type PersistedOrder,
   type PersistedTransaction,
   type SalesDatabase,
@@ -518,14 +521,38 @@ export function OfficialReceiptView({
 
 export function AdminSalesView() {
   const [data, setData] = useState<SalesDatabase | null>(null);
-  const [tab, setTab] = useState<"buyers" | "orders" | "transactions" | "insights">("insights");
+  const [tab, setTab] = useState<
+    "buyers" | "orders" | "transactions" | "insights" | "inventory"
+  >("inventory");
   const [loading, setLoading] = useState(true);
+  const [invFilter, setInvFilter] = useState<"all" | "low" | "out">("all");
+  const [invOverrides, setInvOverrides] = useState<Record<string, InventoryOverride>>({});
+  const [drafts, setDrafts] = useState<
+    Record<number, { price: number; stock: number; inStock: boolean }>
+  >({});
+  const [savingId, setSavingId] = useState<number | null>(null);
 
   const loadData = async () => {
     setLoading(true);
     try {
-      const db = await fetchSalesDatabase();
+      const [db, inv] = await Promise.all([
+        fetchSalesDatabase(),
+        fetchInventoryOverrides(),
+      ]);
       setData(db);
+      setInvOverrides(inv);
+      const nextDrafts: Record<number, { price: number; stock: number; inStock: boolean }> = {};
+      for (const p of baseCatalogProducts) {
+        const ov = inv[String(p.id)];
+        const stock = typeof ov?.stock === "number" ? ov.stock : p.stock;
+        const inStock = typeof ov?.inStock === "boolean" ? ov.inStock : stock > 0;
+        nextDrafts[p.id] = {
+          price: typeof ov?.price === "number" ? ov.price : p.price,
+          stock,
+          inStock,
+        };
+      }
+      setDrafts(nextDrafts);
     } catch {
       toast.error("Could not load sales database.");
     } finally {
@@ -536,6 +563,31 @@ export function AdminSalesView() {
   useEffect(() => {
     void loadData();
   }, []);
+
+  const saveInventoryRow = async (productId: number, patch?: Partial<{ price: number; stock: number; inStock: boolean }>) => {
+    const current = drafts[productId];
+    if (!current) return;
+    const payload = { ...current, ...patch };
+    setSavingId(productId);
+    try {
+      const res = await adminUpdateInventory(productId, payload);
+      setInvOverrides(prev => ({ ...prev, [String(productId)]: res.override }));
+      setDrafts(prev => ({
+        ...prev,
+        [productId]: {
+          price: res.override.price ?? payload.price,
+          stock: res.override.stock ?? payload.stock,
+          inStock: res.override.inStock ?? payload.inStock,
+        },
+      }));
+      const prodName = baseCatalogProducts.find(p => p.id === productId)?.name || `Item #${productId}`;
+      toast.success(`${prodName} updated — live on storefront!`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not update item.");
+    } finally {
+      setSavingId(null);
+    }
+  };
 
   const handleStatusChange = async (orderNumber: string, status: string) => {
     try {
@@ -615,6 +667,10 @@ export function AdminSalesView() {
               <div className="filter-pills">
                 {[
                   {
+                    id: "inventory" as const,
+                    label: `Inventory & Prices (${baseCatalogProducts.length})`,
+                  },
+                  {
                     id: "insights" as const,
                     label: `Top & Interest (${data.productInsights?.length || 0})`,
                   },
@@ -639,6 +695,191 @@ export function AdminSalesView() {
                 Synced with server/mock-db.json
               </span>
             </div>
+
+            {tab === "inventory" && (
+              <div>
+                <div style={{ display: "flex", gap: 8, marginBottom: 16, flexWrap: "wrap", alignItems: "center" }}>
+                  {[
+                    { id: "all" as const, label: "All products" },
+                    { id: "low" as const, label: "Low stock (≤ 4)" },
+                    { id: "out" as const, label: "Out of stock" },
+                  ].map(f => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      className={invFilter === f.id ? "size-pill selected" : "size-pill"}
+                      onClick={() => setInvFilter(f.id)}
+                    >
+                      {f.label}
+                    </button>
+                  ))}
+                  <span style={{ marginLeft: "auto", fontSize: 12, color: "var(--muted)" }}>
+                    {Object.keys(invOverrides).length} customized item(s)
+                  </span>
+                </div>
+
+                <div className="db-table-wrap">
+                  <table className="db-table">
+                    <thead>
+                      <tr>
+                        <th>Product</th>
+                        <th>Price (₹)</th>
+                        <th>Stock Qty</th>
+                        <th>Availability</th>
+                        <th>Action</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {baseCatalogProducts
+                        .filter(p => {
+                          const d = drafts[p.id];
+                          if (!d) return true;
+                          if (invFilter === "out") return !d.inStock || d.stock <= 0;
+                          if (invFilter === "low") return d.inStock && d.stock > 0 && d.stock <= 4;
+                          return true;
+                        })
+                        .map(p => {
+                          const d = drafts[p.id] || {
+                            price: p.price,
+                            stock: p.stock,
+                            inStock: p.stock > 0,
+                          };
+                          return (
+                            <tr key={p.id}>
+                              <td>
+                                <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                                  <img
+                                    src={p.image}
+                                    alt={p.name}
+                                    style={{
+                                      width: 42,
+                                      height: 48,
+                                      objectFit: "cover",
+                                      border: "1px solid var(--line)",
+                                    }}
+                                  />
+                                  <div>
+                                    <strong>{p.name}</strong>
+                                    <small style={{ display: "block", color: "var(--muted)" }}>
+                                      {p.category} · {p.sku}
+                                    </small>
+                                  </div>
+                                </div>
+                              </td>
+                              <td>
+                                <input
+                                  type="number"
+                                  min={1}
+                                  value={d.price}
+                                  onChange={e =>
+                                    setDrafts(prev => ({
+                                      ...prev,
+                                      [p.id]: { ...d, price: Math.max(0, Number(e.target.value) || 0) },
+                                    }))
+                                  }
+                                  style={{
+                                    width: 104,
+                                    border: "1px solid var(--line)",
+                                    padding: "7px 10px",
+                                    fontSize: 12,
+                                    background: "white",
+                                  }}
+                                />
+                              </td>
+                              <td>
+                                <div style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                                  <button
+                                    type="button"
+                                    className="size-pill"
+                                    style={{ padding: "5px 10px" }}
+                                    onClick={() =>
+                                      setDrafts(prev => {
+                                        const nextStock = Math.max(0, d.stock - 1);
+                                        return {
+                                          ...prev,
+                                          [p.id]: { ...d, stock: nextStock, inStock: nextStock > 0 },
+                                        };
+                                      })
+                                    }
+                                  >
+                                    −
+                                  </button>
+                                  <input
+                                    type="number"
+                                    min={0}
+                                    value={d.stock}
+                                    onChange={e => {
+                                      const val = Math.max(0, Math.floor(Number(e.target.value) || 0));
+                                      setDrafts(prev => ({
+                                        ...prev,
+                                        [p.id]: { ...d, stock: val, inStock: val > 0 },
+                                      }));
+                                    }}
+                                    style={{
+                                      width: 64,
+                                      border: "1px solid var(--line)",
+                                      padding: "6px 8px",
+                                      fontSize: 12,
+                                      textAlign: "center",
+                                      background: "white",
+                                    }}
+                                  />
+                                  <button
+                                    type="button"
+                                    className="size-pill"
+                                    style={{ padding: "5px 10px" }}
+                                    onClick={() =>
+                                      setDrafts(prev => {
+                                        const nextStock = d.stock + 1;
+                                        return {
+                                          ...prev,
+                                          [p.id]: { ...d, stock: nextStock, inStock: true },
+                                        };
+                                      })
+                                    }
+                                  >
+                                    +
+                                  </button>
+                                </div>
+                              </td>
+                              <td>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const nextInStock = !d.inStock;
+                                    const nextStock = nextInStock && d.stock === 0 ? 5 : d.stock;
+                                    void saveInventoryRow(p.id, {
+                                      inStock: nextInStock,
+                                      stock: nextStock,
+                                    });
+                                  }}
+                                  className={`receipt-status ${
+                                    d.inStock && d.stock > 0 ? "paid" : "refunded"
+                                  }`}
+                                  style={{ border: 0, cursor: "pointer" }}
+                                >
+                                  {d.inStock && d.stock > 0 ? "Available" : "Out of stock"}
+                                </button>
+                              </td>
+                              <td>
+                                <button
+                                  type="button"
+                                  className="primary-btn"
+                                  style={{ padding: "8px 14px", fontSize: 11 }}
+                                  disabled={savingId === p.id}
+                                  onClick={() => void saveInventoryRow(p.id)}
+                                >
+                                  {savingId === p.id ? "Saving..." : "Save"}
+                                </button>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
 
             {tab === "insights" && (
               <>

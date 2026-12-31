@@ -267,15 +267,33 @@ export function ProductCard({
       }}
     >
       <Link href={`/product/${product.id}`} className="product-image">
-        <img src={product.image} alt={product.name} loading="lazy" />
+        <img
+          src={product.image}
+          alt={product.name}
+          loading="lazy"
+          style={
+            product.inStock === false || product.stock <= 0
+              ? { opacity: 0.62, filter: "grayscale(0.35)" }
+              : undefined
+          }
+        />
         <span
           className={
-            product.tag?.includes("%")
-              ? "product-tag accent"
-              : "product-tag"
+            product.inStock === false || product.stock <= 0
+              ? "product-tag"
+              : product.tag?.includes("%")
+                ? "product-tag accent"
+                : "product-tag"
+          }
+          style={
+            product.inStock === false || product.stock <= 0
+              ? { background: "#22211d", color: "#fff" }
+              : undefined
           }
         >
-          {product.tag || product.category}
+          {product.inStock === false || product.stock <= 0
+            ? "Out of stock"
+            : product.tag || product.category}
         </span>
         <motion.button
           whileTap={{ scale: 0.78 }}
@@ -291,14 +309,19 @@ export function ProductCard({
         </motion.button>
         <button
           className="quick-add"
+          disabled={product.inStock === false || product.stock <= 0}
           onClick={e => {
             e.preventDefault();
             e.stopPropagation();
-            add();
+            if (product.inStock !== false && product.stock > 0) add();
           }}
         >
-          <span>Add to bag</span>
-          <ArrowRight size={15} />
+          <span>
+            {product.inStock === false || product.stock <= 0
+              ? "Currently unavailable"
+              : "Add to bag"}
+          </span>
+          {product.inStock !== false && product.stock > 0 && <ArrowRight size={15} />}
         </button>
       </Link>
       <div className="product-meta">
@@ -322,10 +345,16 @@ export function ProductCard({
         </div>
         <span
           className={
-            product.stock <= 4 ? "stock-pill low" : "stock-pill"
+            product.inStock === false || product.stock <= 0 || product.stock <= 4
+              ? "stock-pill low"
+              : "stock-pill"
           }
         >
-          {product.stock <= 4 ? `Only ${product.stock} left` : "In stock"}
+          {product.inStock === false || product.stock <= 0
+            ? "Out of stock"
+            : product.stock <= 4
+              ? `Only ${product.stock} left`
+              : `${product.stock} in stock`}
         </span>
       </div>
     </motion.article>

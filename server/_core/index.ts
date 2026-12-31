@@ -11,6 +11,7 @@ import {
   cancelOrder,
   confirmTransaction,
   createOrder,
+  getInventoryOverrides,
   getOrders,
   getSalesDatabase,
   getUserTransactions,
@@ -24,6 +25,7 @@ import {
   removeUserGPay,
   saveUserGPay,
   saveWishlist,
+  updateInventoryItem,
   updateOrderStatus,
   updateUserProfile,
   userForToken,
@@ -167,6 +169,23 @@ async function startServer() {
       return result ? res.status(201).json(result) : res.status(401).json({ error: "Not signed in." });
     } catch (error) {
       return res.status(400).json({ error: error instanceof Error ? error.message : "Payment verification failed." });
+    }
+  });
+  // Live Inventory & Pricing endpoints
+  app.get("/api/mock/inventory", (_req, res) => {
+    return res.json({ inventory: getInventoryOverrides() });
+  });
+  app.patch("/api/mock/admin/inventory/:id", (req, res) => {
+    try {
+      const updated = updateInventoryItem(Number(req.params.id), {
+        price: req.body?.price !== undefined ? Number(req.body.price) : undefined,
+        oldPrice: req.body?.oldPrice !== undefined ? Number(req.body.oldPrice) : undefined,
+        stock: req.body?.stock !== undefined ? Number(req.body.stock) : undefined,
+        inStock: typeof req.body?.inStock === "boolean" ? req.body.inStock : undefined,
+      });
+      return res.json(updated);
+    } catch (error) {
+      return res.status(400).json({ error: error instanceof Error ? error.message : "Could not update inventory." });
     }
   });
   // Buyers & Sales Database endpoints

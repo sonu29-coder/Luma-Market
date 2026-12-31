@@ -51,6 +51,7 @@ import {
   confirmPayment,
   connectGPay,
   disconnectGPay,
+  fetchInventoryOverrides,
   fetchMe,
   fetchOrders,
   getStoredToken,
@@ -64,6 +65,7 @@ import {
   updateProfile,
   type AuthUser,
   type InitiatedPayment,
+  type InventoryOverride,
   type PersistedOrder,
   type PersistedTransaction,
 } from "@/lib/mockApi";
@@ -101,10 +103,12 @@ function computeTotals(items: CartItem[]) {
 }
 
 function HomeView({
+  catalog,
   wished,
   toggleWish,
   add,
 }: {
+  catalog: Product[];
   wished: number[];
   toggleWish: (id: number) => void;
   add: (p: Product, qty?: number) => void;
@@ -311,7 +315,7 @@ function HomeView({
             link="See all 20 items"
           />
           <div className="product-grid">
-            {products.slice(0, 8).map((p, i) => (
+            {catalog.slice(0, 8).map((p, i) => (
               <ProductCard
                 key={p.id}
                 product={p}
@@ -442,10 +446,12 @@ function HomeView({
 }
 
 function ShopView({
+  catalog,
   wished,
   toggleWish,
   add,
 }: {
+  catalog: Product[];
   wished: number[];
   toggleWish: (id: number) => void;
   add: (p: Product, qty?: number) => void;
@@ -462,12 +468,12 @@ function ShopView({
   }, []);
 
   const filtered = useMemo(() => {
-    let list = products.filter(p => cat === "All" || p.category === cat);
+    let list = catalog.filter(p => cat === "All" || p.category === cat);
     if (sort === "Price: low to high") list = [...list].sort((a, b) => a.price - b.price);
     if (sort === "Price: high to low") list = [...list].sort((a, b) => b.price - a.price);
     if (sort === "Top rated") list = [...list].sort((a, b) => b.rating - a.rating);
     return list;
-  }, [cat, sort]);
+  }, [catalog, cat, sort]);
 
   return (
     <motion.div
@@ -610,19 +616,22 @@ function CategoriesView() {
 }
 
 function ProductView({
+  catalog,
   id,
   add,
   buyNow,
   wished,
   toggleWish,
 }: {
+  catalog: Product[];
   id: string;
   add: (p: Product, qty?: number, size?: string, color?: string) => void;
   buyNow: (p: Product, qty: number, size: string, color: string) => void;
   wished: number[];
   toggleWish: (id: number) => void;
 }) {
-  const p = products.find(x => x.id === Number(id)) || products[0];
+  const p = catalog.find(x => x.id === Number(id)) || catalog[0];
+  const isOutOfStock = p.inStock === false || p.stock <= 0;
   const variants = useMemo(() => getProductVariants(p), [p]);
   const [selectedSize, setSelectedSize] = useState(variants.sizes[0]);
   const [selectedColor, setSelectedColor] = useState(variants.colors[0].name);
@@ -643,7 +652,7 @@ function ProductView({
     });
   }, [id, p]);
 
-  const related = products.filter(x => x.id !== p.id).slice(0, 4);
+  const related = catalog.filter(x => x.id !== p.id).slice(0, 4);
 
   return (
     <motion.div
@@ -687,7 +696,12 @@ function ProductView({
               {p.oldPrice && <del>{formatINR(p.oldPrice)}</del>}
             </p>
             <p className="detail-tax">
-              Inclusive of all taxes (GST) · {p.stock} available in studio
+              Inclusive of all taxes (GST) ·{" "}
+              {isOutOfStock ? (
+                <strong style={{ color: "#b53420" }}>Currently out of stock</strong>
+              ) : (
+                `${p.stock} available in studio`
+              )}
             </p>
             <p className="detail-description">{p.description}</p>
 
@@ -777,18 +791,23 @@ function ProductView({
               <button
                 className="primary-btn"
                 style={{ flex: 1 }}
+                disabled={isOutOfStock}
                 onClick={() => add(p, qty, selectedSize, selectedColor)}
               >
-                Add to bag · {formatINR(p.price * qty)}
+                {isOutOfStock
+                  ? "Out of stock"
+                  : `Add to bag · ${formatINR(p.price * qty)}`}
                 <ShoppingBag size={16} />
               </button>
             </div>
             <button
               className="secondary-btn full"
               style={{ borderColor: "var(--ink)", fontWeight: 600 }}
+              disabled={isOutOfStock}
               onClick={() => buyNow(p, qty, selectedSize, selectedColor)}
             >
-              Buy now · Fast Checkout <ArrowRight size={15} />
+              {isOutOfStock ? "Currently unavailable" : "Buy now · Fast Checkout"}{" "}
+              {!isOutOfStock && <ArrowRight size={15} />}
             </button>
             <button
               className={
@@ -854,15 +873,17 @@ function ProductView({
 }
 
 function WishlistView({
+  catalog,
   wished,
   toggleWish,
   add,
 }: {
+  catalog: Product[];
   wished: number[];
   toggleWish: (id: number) => void;
   add: (p: Product, qty?: number) => void;
 }) {
-  const saved = products.filter(p => wished.includes(p.id));
+  const saved = catalog.filter(p => wished.includes(p.id));
   return (
     <motion.div
       variants={pageVariants}
@@ -2509,8 +2530,33 @@ export default function Home() {
   const [lastOrder, setLastOrder] = useState<PersistedOrder | null>(null);
   const [lastTxn, setLastTxn] = useState<PersistedTransaction | null>(null);
   const [paymentSession, setPaymentSession] = useState<InitiatedPayment | null>(null);
+  const [inventoryOverrides, setInventoryOverrides] = useState<Record<string, InventoryOverride>>({});
   const [cartOpen, setCartOpen] = useState(false);
   const [user, setUser] = useState<AuthUser | null>(() => getStoredUser());
+
+  const refreshInventory = async () => {
+    const inv = await fetchInventoryOverrides();
+    setInventoryOverrides(inv);
+  };
+
+  useEffect(() => {
+    void refreshInventory();
+  }, [location]);
+
+  const liveProducts = useMemo<Product[]>(() => {
+    return products.map(p => {
+      const ov = inventoryOverrides[String(p.id)];
+      if (!ov) return p;
+      const stock = typeof ov.stock === "number" ? ov.stock : p.stock;
+      return {
+        ...p,
+        price: typeof ov.price === "number" ? ov.price : p.price,
+        oldPrice: typeof ov.oldPrice === "number" ? ov.oldPrice : p.oldPrice,
+        stock,
+        inStock: typeof ov.inStock === "boolean" ? ov.inStock : stock > 0,
+      };
+    });
+  }, [inventoryOverrides]);
 
   useEffect(() => {
     localStorage.setItem("luma-cart", JSON.stringify(items));
@@ -2602,6 +2648,10 @@ export default function Home() {
   };
 
   const add = (p: Product, qty = 1, size?: string, color?: string) => {
+    if (p.inStock === false || p.stock <= 0) {
+      toast.error(`${p.name} is currently out of stock.`);
+      return;
+    }
     const v = getProductVariants(p);
     const chosenSize = size || v.sizes[0];
     const chosenColor = color || v.colors[0].name;
@@ -2719,6 +2769,7 @@ export default function Home() {
     setLastOrder(order);
     setLastTxn(transaction);
     setItems([]);
+    void refreshInventory();
     setTimeout(() => {
       setPaymentSession(null);
       setLocation("/order-confirmation");
@@ -2754,12 +2805,13 @@ export default function Home() {
   let body: React.ReactNode;
 
   if (path.startsWith("/shop")) {
-    body = <ShopView wished={wished} toggleWish={toggleWish} add={add} />;
+    body = <ShopView catalog={liveProducts} wished={wished} toggleWish={toggleWish} add={add} />;
   } else if (path === "/categories") {
     body = <CategoriesView />;
   } else if (path.startsWith("/product/")) {
     body = (
       <ProductView
+        catalog={liveProducts}
         id={path.split("/")[2]}
         add={add}
         buyNow={buyNow}
@@ -2768,7 +2820,7 @@ export default function Home() {
       />
     );
   } else if (path === "/wishlist") {
-    body = <WishlistView wished={wished} toggleWish={toggleWish} add={add} />;
+    body = <WishlistView catalog={liveProducts} wished={wished} toggleWish={toggleWish} add={add} />;
   } else if (path === "/cart") {
     body = (
       <CartPageView
@@ -2825,7 +2877,7 @@ export default function Home() {
   } else if (path === "/about" || path === "/contact") {
     body = <StaticInfoView type={path === "/about" ? "about" : "contact"} />;
   } else {
-    body = <HomeView wished={wished} toggleWish={toggleWish} add={add} />;
+    body = <HomeView catalog={liveProducts} wished={wished} toggleWish={toggleWish} add={add} />;
   }
 
   const isFullScreenSignIn = !user && path === "/login";

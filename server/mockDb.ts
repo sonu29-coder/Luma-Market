@@ -136,6 +136,14 @@ export type MockProductEvent = {
   createdAt: number;
 };
 
+export type InventoryOverride = {
+  price?: number;
+  oldPrice?: number;
+  stock?: number;
+  inStock?: boolean;
+  updatedAt: number;
+};
+
 type Store = {
   users: MockUser[];
   sessions: MockSession[];
@@ -143,6 +151,7 @@ type Store = {
   transactions: MockTransaction[];
   pendingCheckouts: PendingCheckout[];
   productEvents: MockProductEvent[];
+  inventory: Record<string, InventoryOverride>;
   wishlists: Record<string, number[]>;
 };
 
@@ -326,6 +335,7 @@ function createSeedStore(): Store {
     transactions: buildSeedTransactions(orders),
     pendingCheckouts: [],
     productEvents: [],
+    inventory: {},
   };
 }
 
@@ -365,6 +375,8 @@ function load(): Store {
       transactions,
       pendingCheckouts: Array.isArray(parsed.pendingCheckouts) ? parsed.pendingCheckouts : [],
       productEvents: Array.isArray(parsed.productEvents) ? parsed.productEvents : [],
+      inventory:
+        parsed.inventory && typeof parsed.inventory === "object" ? parsed.inventory : {},
       wishlists: parsed.wishlists && typeof parsed.wishlists === "object" ? parsed.wishlists : {},
     };
     return store;
@@ -749,6 +761,7 @@ export function confirmTransaction(
   store.pendingCheckouts.splice(pendingIdx, 1);
   store.transactions.push(transaction);
   store.orders.push(order);
+  adjustStockForOrder(store, pending.items, "deduct");
   save(store);
 
   return { order, transaction };
@@ -811,11 +824,15 @@ export function cancelOrder(token: string | undefined, orderNumber: string) {
   );
   if (!order) return null;
   if (order.status === "Delivered") return order;
+  const wasCancelled = order.status === "Cancelled";
   order.status = "Cancelled";
   const txn = store.transactions.find(t => t.orderNumber === order.number);
   if (txn) {
     txn.status = txn.status === "PAID" ? "REFUNDED" : "VOID";
     order.paymentStatus = txn.status;
+  }
+  if (!wasCancelled) {
+    adjustStockForOrder(store, order.items, "restore");
   }
   save(store);
   return order;
@@ -837,6 +854,7 @@ export function updateOrderStatus(orderNumber: string, status: string) {
   const store = load();
   const order = store.orders.find(item => item.number === orderNumber);
   if (!order) return null;
+  const wasCancelled = order.status === "Cancelled";
   order.status = status;
   const txn = store.transactions.find(t => t.orderNumber === order.number);
   if (txn) {
@@ -849,8 +867,73 @@ export function updateOrderStatus(orderNumber: string, status: string) {
       order.paymentStatus = "PAID";
     }
   }
+  if (status === "Cancelled" && !wasCancelled) {
+    adjustStockForOrder(store, order.items, "restore");
+  }
   save(store);
   return { order, transaction: txn || null };
+}
+
+const DEFAULT_STOCK: Record<number, number> = {
+  1: 4, 2: 8, 3: 6, 4: 12, 5: 3, 6: 10, 7: 7, 8: 5, 9: 15, 10: 18,
+  11: 9, 12: 6, 13: 14, 14: 11, 15: 5, 16: 9, 17: 7, 18: 10, 19: 16, 20: 20,
+};
+
+export function getInventoryOverrides(): Record<string, InventoryOverride> {
+  return load().inventory;
+}
+
+export function updateInventoryItem(
+  productId: number,
+  input: { price?: number; oldPrice?: number; stock?: number; inStock?: boolean }
+) {
+  if (!Number.isInteger(productId) || productId <= 0) {
+    throw new Error("Invalid product ID.");
+  }
+  const store = load();
+  const key = String(productId);
+  const current = store.inventory[key] || { updatedAt: Date.now() };
+  const next: InventoryOverride = { ...current, updatedAt: Date.now() };
+
+  if (typeof input.price === "number" && Number.isFinite(input.price) && input.price > 0) {
+    next.price = Math.round(input.price);
+  }
+  if (typeof input.oldPrice === "number" && Number.isFinite(input.oldPrice) && input.oldPrice >= 0) {
+    next.oldPrice = input.oldPrice > 0 ? Math.round(input.oldPrice) : undefined;
+  }
+  if (typeof input.stock === "number" && Number.isFinite(input.stock) && input.stock >= 0) {
+    next.stock = Math.floor(input.stock);
+    if (next.stock === 0 && input.inStock === undefined) {
+      next.inStock = false;
+    } else if (next.stock > 0 && input.inStock === undefined) {
+      next.inStock = true;
+    }
+  }
+  if (typeof input.inStock === "boolean") {
+    next.inStock = input.inStock;
+  }
+
+  store.inventory[key] = next;
+  save(store);
+  return { productId, override: next };
+}
+
+function adjustStockForOrder(store: Store, items: MockOrderItem[], direction: "deduct" | "restore") {
+  for (const item of items || []) {
+    const key = String(item.id);
+    const current = store.inventory[key] || { updatedAt: Date.now() };
+    const baseStock =
+      typeof current.stock === "number" ? current.stock : DEFAULT_STOCK[item.id] ?? 10;
+    const qty = Math.max(1, Math.floor(Number(item.qty) || 1));
+    const nextStock =
+      direction === "deduct" ? Math.max(0, baseStock - qty) : baseStock + qty;
+    store.inventory[key] = {
+      ...current,
+      stock: nextStock,
+      inStock: nextStock > 0 ? true : false,
+      updatedAt: Date.now(),
+    };
+  }
 }
 
 export function recordProductEvent(input: {
